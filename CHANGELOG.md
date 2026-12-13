@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0
+
+First stable package release (beta-stage API). Includes the rc1 capabilities below, updated package metadata, installation and serving documentation, consistent session terminology, and release CI.
+
 ## 0.1.0rc1
 
 - Introduces the `parion` package and command-line tools for local inference configuration selection. The default optimizer compares fixed configurations on a versioned workload and rubric.

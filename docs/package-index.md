@@ -8,8 +8,6 @@ Parion compares cost and quality and can recommend a cheaper fixed configuration
 
 ## Installation
 
-Once the stable release is available on PyPI:
-
 ```sh
 pip install parion
 ```
