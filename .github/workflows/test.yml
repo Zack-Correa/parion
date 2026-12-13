@@ -43,3 +43,20 @@ jobs:
             candidate/bin/python "$GITHUB_WORKSPACE/examples/release/validated.py"
             rm -r candidate
           done
+
+  ci-required:
+    name: ci-required
+    needs: [installed-package]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require all distribution checks to pass
+        env:
+          MATRIX_RESULT: ${{ needs.installed-package.result }}
+        run: |
+          if [ "$MATRIX_RESULT" != "success" ]; then
+            echo "Distribution checks ended with: $MATRIX_RESULT"
+            exit 1
+          fi
+          echo "All distribution checks passed."
