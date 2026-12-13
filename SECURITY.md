@@ -1,6 +1,6 @@
 # Security
 
-To report a suspected vulnerability, contact the maintainer privately using the channel through which you obtained this source distribution. Include the package version, affected component, prerequisites, expected and observed behavior, and a minimal synthetic example when available. Omit credentials, provider account details, personal data, prompts and live receipts. Coordinate disclosure privately before posting sensitive details.
+To report a suspected vulnerability, use the [GitHub private vulnerability reporting form](https://github.com/Zack-Correa/parion/security/advisories/new) when private reporting is enabled. If the form is unavailable, contact the maintainer privately using the channel through which you obtained this source distribution. Do not open a public issue containing vulnerability details. Include the package version, affected component, prerequisites, expected and observed behavior, and a minimal synthetic example when available. Omit credentials, provider account details, personal data, prompts and live receipts. Coordinate disclosure privately before posting sensitive details.
 
 ## Trust boundaries
 

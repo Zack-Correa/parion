@@ -30,7 +30,7 @@ Depending on the workload, you might be able to use a smaller model or reduce th
 
 ![Five-stage pipeline: define workload, calibrate, choose a fixed configuration or retain the reference, validate the frozen plan, serve and observe.](docs/assets/optimization-flow.svg)
 
-By default, Parion calibrates a fixed configuration for your workload. Workflow overrides, KNN and adaptive recovery require explicit experimental opt-in. If the evidence is insufficient, Parion can keep an eligible reference. If no configuration meets the hard request constraints, selection raises `PolicyUnsatisfied`.
+The host starts calibration with `optimizer.calibrate()` or imports compatible evidence. Parion then recommends a fixed configuration by default. In conservative mode, it continues to use the eligible reference until the frozen downgrade qualifies on an independent holdout. Serving a request does not start calibration. Workflow overrides, KNN and adaptive recovery require explicit experimental opt-in. If the evidence is insufficient, Parion can keep an eligible reference. If no configuration meets the hard request constraints, selection raises `PolicyUnsatisfied`.
 
 ## Five-minute offline quickstart
 

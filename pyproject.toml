@@ -22,6 +22,12 @@ classifiers = [
     "Programming Language :: Python :: 3 :: Only",
 ]
 
+[project.urls]
+Homepage = "https://github.com/Zack-Correa/parion"
+Repository = "https://github.com/Zack-Correa/parion"
+Issues = "https://github.com/Zack-Correa/parion/issues"
+Changelog = "https://github.com/Zack-Correa/parion/blob/main/CHANGELOG.md"
+
 [project.scripts]
 parion-replay = "parion.replay:main"
 parion-profile = "parion.profiling:main"

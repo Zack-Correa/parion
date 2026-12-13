@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .profiles import integer, label
-from .routing import (BrainstormSession, Judgment, Policy, PolicyUnsatisfied, Request,
+from .routing import (RoutingSession, Judgment, Policy, PolicyUnsatisfied, Request,
                       Router, TurnDecision, _cost, _eligible)
 
 
@@ -305,7 +305,7 @@ class BudgetedRouter:
         self.ledger = ledger
 
     async def select_turn(self, request: Request, policy: Policy | None = None, *, session_id: str,
-                          turn_id: str, session: BrainstormSession | None = None,
+                          turn_id: str, session: RoutingSession | None = None,
                           subtask: bool = False, adaptive: bool = False,
                           cache_warm: bool = False) -> TurnDecision:
         """Publish a route. The host must claim dispatch, enforce bounds, and report usage."""
