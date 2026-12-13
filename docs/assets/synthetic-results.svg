@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 290" width="420" height="290" role="img" aria-labelledby="title desc">
+  <title id="title">Synthetic serving cost per accepted invoice</title>
+  <desc id="desc">Twelve synthetic invoices per configuration. High cost 10 micro-USD per accepted invoice and accepted 12/12. Medium cost 4 and accepted 12/12. Low cost 3 and accepted 8/12.</desc>
+  <g font-family="system-ui, -apple-system, sans-serif">
+    <rect x="0" y="0" width="420" height="290" rx="14" fill="#FAFCFA" stroke="none"/>
+    <rect x="1" y="1" width="418" height="288" rx="13" fill="none" stroke="#BDCFCD"/>
+    <text x="20" y="33" font-size="23" font-weight="650" fill="#152D36" text-anchor="start">Synthetic serving cost</text>
+    <text x="20" y="59" font-size="16" font-weight="400" fill="#425F69" text-anchor="start">Micro-USD per accepted invoice</text>
+    <text x="20" y="91" font-size="16" font-weight="650" fill="#152D36" text-anchor="start">High · reference</text>
+    <text x="395" y="91" font-size="15" font-weight="400" fill="#425F69" text-anchor="end">12/12 accepted</text>
+    <rect x="70" y="102" width="282" height="18" rx="3" fill="#657C82" stroke="none"/>
+    <text x="360" y="117" font-size="16" font-weight="650" fill="#152D36" text-anchor="start">10</text>
+    <text x="20" y="153" font-size="16" font-weight="650" fill="#08675D" text-anchor="start">Medium · selected</text>
+    <text x="395" y="153" font-size="15" font-weight="400" fill="#425F69" text-anchor="end">12/12 accepted</text>
+    <rect x="70" y="164" width="112.8" height="18" rx="3" fill="#08675D" stroke="none"/>
+    <text x="191" y="179" font-size="16" font-weight="650" fill="#08675D" text-anchor="start">4</text>
+    <text x="20" y="215" font-size="16" font-weight="650" fill="#152D36" text-anchor="start">Low</text>
+    <text x="395" y="215" font-size="15" font-weight="400" fill="#425F69" text-anchor="end">8/12 accepted</text>
+    <rect x="70" y="226" width="84.6" height="18" rx="3" fill="#A9BEBC" stroke="none"/>
+    <text x="163" y="241" font-size="16" font-weight="650" fill="#152D36" text-anchor="start">3</text>
+    <line x1="70" y1="99" x2="70" y2="123" stroke="#526A71" stroke-width="1"/>
+    <line x1="70" y1="161" x2="70" y2="185" stroke="#526A71" stroke-width="1"/>
+    <line x1="70" y1="223" x2="70" y2="247" stroke="#526A71" stroke-width="1"/>
+    <text x="20" y="273" font-size="15" font-weight="400" fill="#425F69" text-anchor="start">Zero-based bars · offline calibration fixture</text>
+  </g>
+</svg>

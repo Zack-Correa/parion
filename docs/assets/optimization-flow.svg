@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 529" width="420" height="529" role="img" aria-labelledby="title desc">
+  <title id="title">Calibration, validation and serving</title>
+  <desc id="desc">Define the workload and budget. Calibrate safely. Choose a fixed configuration or keep the reference. Freeze and validate on fresh clusters, then activate. Reserve before serving, observe, and revalidate on change with authorization for paid evaluation.</desc>
+  <g font-family="system-ui, -apple-system, sans-serif">
+    <rect x="0" y="0" width="420" height="529" rx="14" fill="#FAFCFA" stroke="none"/>
+    <rect x="1" y="1" width="418" height="527" rx="13" fill="none" stroke="#BDCFCD"/>
+    <text x="20" y="34" font-size="22" font-weight="650" fill="#152D36" text-anchor="start">From calibration to serving</text>
+    <rect x="20" y="55" width="380" height="54" rx="6" fill="#EEF4F2" stroke="none"/>
+    <text x="32" y="76" font-size="17" font-weight="650" fill="#152D36" text-anchor="start">Define the workload</text>
+    <text x="32" y="97" font-size="15" font-weight="400" fill="#425F69" text-anchor="start">Reference, candidates, validator and budget</text>
+    <line x1="44" y1="109" x2="44" y2="125" stroke="#526A71" stroke-width="1.6"/>
+    <path d="M40 120 l4 5 4 -5" fill="none" stroke="#526A71" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+    <rect x="20" y="127" width="380" height="54" rx="6" fill="#EEF4F2" stroke="none"/>
+    <text x="32" y="148" font-size="17" font-weight="650" fill="#152D36" text-anchor="start">Calibrate with a ceiling</text>
+    <text x="32" y="169" font-size="15" font-weight="400" fill="#425F69" text-anchor="start">Collect paired quality, cost and latency</text>
+    <line x1="44" y1="181" x2="44" y2="197" stroke="#526A71" stroke-width="1.6"/>
+    <path d="M40 192 l4 5 4 -5" fill="none" stroke="#526A71" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+    <rect x="20" y="199" width="380" height="54" rx="6" fill="#EEF4F2" stroke="none"/>
+    <text x="32" y="220" font-size="17" font-weight="650" fill="#152D36" text-anchor="start">Choose a fixed configuration</text>
+    <text x="32" y="241" font-size="15" font-weight="400" fill="#425F69" text-anchor="start">Keep the reference if no downgrade qualifies</text>
+    <line x1="44" y1="253" x2="44" y2="269" stroke="#526A71" stroke-width="1.6"/>
+    <path d="M40 264 l4 5 4 -5" fill="none" stroke="#526A71" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+    <rect x="20" y="271" width="380" height="54" rx="6" fill="#EEF4F2" stroke="none"/>
+    <text x="32" y="292" font-size="17" font-weight="650" fill="#152D36" text-anchor="start">Freeze and validate</text>
+    <text x="32" y="313" font-size="15" font-weight="400" fill="#425F69" text-anchor="start">Grade fresh clusters, then activate the plan</text>
+    <line x1="44" y1="325" x2="44" y2="341" stroke="#526A71" stroke-width="1.6"/>
+    <path d="M40 336 l4 5 4 -5" fill="none" stroke="#526A71" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+    <rect x="20" y="343" width="380" height="54" rx="6" fill="#EEF4F2" stroke="none"/>
+    <text x="32" y="364" font-size="17" font-weight="650" fill="#152D36" text-anchor="start">Serve and observe</text>
+    <text x="32" y="385" font-size="15" font-weight="400" fill="#425F69" text-anchor="start">Reserve, execute, validate and record usage</text>
+    <path d="M44 397 v21 h17" fill="none" stroke="#08675D" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4"/>
+    <text x="70" y="419" font-size="16" font-weight="600" fill="#08675D" text-anchor="start">Revalidate on change</text>
+    <text x="70" y="440" font-size="15" font-weight="400" fill="#425F69" text-anchor="start">Paid evaluation requires authorization</text>
+    <line x1="20" y1="460" x2="400" y2="460" stroke="#BDCFCD" stroke-width="1"/>
+    <text x="20" y="485" font-size="16" font-weight="650" fill="#152D36" text-anchor="start">Experimental · explicit opt-in</text>
+    <text x="20" y="508" font-size="15" font-weight="400" fill="#425F69" text-anchor="start">Workflow overrides, KNN and adaptive recovery</text>
+  </g>
+</svg>

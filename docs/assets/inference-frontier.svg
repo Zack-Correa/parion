@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 311" width="420" height="311" role="img" aria-labelledby="title desc">
+  <title id="title">Cost and the application quality threshold</title>
+  <desc id="desc">A lower-cost selected candidate and the more expensive reference lie above the same quality threshold. Other candidates fall above or below it. Positions are conceptual.</desc>
+  <g font-family="system-ui, -apple-system, sans-serif">
+    <rect x="0" y="0" width="420" height="311" rx="14" fill="#FAFCFA" stroke="none"/>
+    <rect x="1" y="1" width="418" height="309" rx="13" fill="none" stroke="#BDCFCD"/>
+    <text x="20" y="33" font-size="22" font-weight="650" fill="#152D36" text-anchor="start">Cost and the quality threshold</text>
+    <text x="20" y="59" font-size="15" font-weight="400" fill="#425F69" text-anchor="start">Conceptual candidate configurations</text>
+    <rect x="52" y="83" width="344" height="88" rx="0" fill="#DFEFEB" stroke="none"/>
+    <line x1="52" y1="79" x2="52" y2="245" stroke="#526A71" stroke-width="2"/>
+    <path d="M48 86 L52 79 L56 86" fill="none" stroke="#526A71" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <line x1="52" y1="245" x2="396" y2="245" stroke="#526A71" stroke-width="2"/>
+    <path d="M389 241 L396 245 L389 249" fill="none" stroke="#526A71" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <text x="61" y="102" font-size="14" font-weight="400" fill="#425F69" text-anchor="start">Higher quality</text>
+    <line x1="52" y1="171" x2="396" y2="171" stroke="#08675D" stroke-width="1.8" stroke-dasharray="6 4"/>
+    <text x="188" y="191" font-size="15" font-weight="400" fill="#08675D" text-anchor="start">Application threshold</text>
+    <circle cx="94" cy="218" r="4" fill="#80969A" stroke="none" stroke-width="1"/>
+    <circle cx="218" cy="202" r="4" fill="#80969A" stroke="none" stroke-width="1"/>
+    <circle cx="285" cy="147" r="4" fill="#80969A" stroke="none" stroke-width="1"/>
+    <circle cx="133" cy="143" r="6" fill="#08675D" stroke="none" stroke-width="1"/>
+    <text x="64" y="130" font-size="16" font-weight="650" fill="#08675D" text-anchor="start">Selected</text>
+    <rect x="310" y="109" width="11" height="11" rx="1" fill="#8A530F" stroke="none"/>
+    <text x="383" y="102" font-size="16" font-weight="650" fill="#8A530F" text-anchor="end">Reference</text>
+    <line x1="133" y1="229" x2="315" y2="229" stroke="#526A71" stroke-width="1"/>
+    <path d="M139 225 L133 229 L139 233" fill="none" stroke="#526A71" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <text x="222" y="223" font-size="14" font-weight="400" fill="#425F69" text-anchor="middle">Cost gap</text>
+    <text x="221" y="275" font-size="16" font-weight="400" fill="#152D36" text-anchor="middle">Inference cost increases →</text>
+  </g>
+</svg>

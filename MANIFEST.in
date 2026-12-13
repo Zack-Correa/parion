@@ -1,0 +1,6 @@
+include README.md PUBLICATION.md LICENSE CHANGELOG.md COMPATIBILITY.md CONTRIBUTING.md SECURITY.md
+include .github/workflows/test.yml
+recursive-include docs *.md *.svg
+recursive-include examples *.py
+recursive-include tests *.py
+global-exclude *.py[cod] .DS_Store

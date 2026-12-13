@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72" role="img" aria-labelledby="title desc">
+  <title id="title">Parion mark</title>
+  <desc id="desc">Three nodes along a curve.</desc>
+  <g font-family="system-ui, -apple-system, sans-serif">
+    <rect x="0" y="0" width="72" height="72" rx="16" fill="#152D36" stroke="none"/>
+    <path d="M10 56 C21 54 24 42 30 35 S46 20 60 16" fill="none" stroke="#76DDC3" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+    <circle cx="10" cy="56" r="5" fill="#152D36" stroke="#76DDC3" stroke-width="3"/>
+    <circle cx="30" cy="35" r="5" fill="#152D36" stroke="#76DDC3" stroke-width="3"/>
+    <circle cx="60" cy="16" r="5" fill="#152D36" stroke="#76DDC3" stroke-width="3"/>
+  </g>
+</svg>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 331" width="420" height="331" role="img" aria-labelledby="title desc">
+  <title id="title">Synthetic equal-output break-even</title>
+  <desc id="desc">High costs 10 micro-USD per accepted output. Medium costs 192 micro-USD up front and 4 per accepted output. Both total 320 micro-USD at 32 accepted outputs. At 100 outputs costs are 1,000 and 592 respectively.</desc>
+  <g font-family="system-ui, -apple-system, sans-serif">
+    <rect x="0" y="0" width="420" height="331" rx="14" fill="#FAFCFA" stroke="none"/>
+    <rect x="1" y="1" width="418" height="329" rx="13" fill="none" stroke="#BDCFCD"/>
+    <text x="20" y="33" font-size="22" font-weight="650" fill="#152D36" text-anchor="start">When does setup pay back?</text>
+    <text x="20" y="59" font-size="16" font-weight="400" fill="#425F69" text-anchor="start">Synthetic cumulative cost · micro-USD</text>
+    <line x1="54" y1="84" x2="54" y2="238" stroke="#526A71" stroke-width="1.5"/>
+    <line x1="54" y1="238" x2="391" y2="238" stroke="#526A71" stroke-width="1.5"/>
+    <line x1="54" y1="84" x2="391" y2="84" stroke="#BDCFCD" stroke-width="1" stroke-dasharray="3 4"/>
+    <text x="47" y="90" font-size="14" font-weight="400" fill="#425F69" text-anchor="end">1,000</text>
+    <text x="47" y="242" font-size="14" font-weight="400" fill="#425F69" text-anchor="end">0</text>
+    <line x1="54.0" y1="238.0" x2="384.0" y2="84.0" stroke="#526A71" stroke-width="3.2"/>
+    <line x1="54.0" y1="208.43200000000002" x2="384.0" y2="146.832" stroke="#08675D" stroke-width="3.2"/>
+    <circle cx="54.0" cy="208.43200000000002" r="4" fill="#08675D" stroke="none" stroke-width="1"/>
+    <circle cx="159.6" cy="188.72" r="4" fill="#152D36" stroke="#FAFCFA" stroke-width="1.5"/>
+    <path d="M159.6 183.72 v-59 h8" fill="none" stroke="#526A71" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
+    <text x="173" y="129" font-size="15" font-weight="650" fill="#152D36" text-anchor="start">Break-even</text>
+    <text x="64" y="187" font-size="14" font-weight="400" fill="#08675D" text-anchor="start">192 setup</text>
+    <line x1="159.6" y1="193.72" x2="159.6" y2="238" stroke="#BDCFCD" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="54.0" y="260" font-size="15" font-weight="400" fill="#425F69" text-anchor="middle">0</text>
+    <text x="159.6" y="260" font-size="15" font-weight="650" fill="#152D36" text-anchor="middle">32</text>
+    <text x="384.0" y="260" font-size="15" font-weight="400" fill="#425F69" text-anchor="middle">100</text>
+    <text x="214" y="287" font-size="16" font-weight="400" fill="#152D36" text-anchor="middle">Accepted tasks (equal output)</text>
+    <line x1="46" y1="310" x2="67" y2="310" stroke="#526A71" stroke-width="3"/>
+    <text x="74" y="315" font-size="15" font-weight="400" fill="#152D36" text-anchor="start">High</text>
+    <line x1="146" y1="310" x2="167" y2="310" stroke="#08675D" stroke-width="3"/>
+    <text x="174" y="315" font-size="15" font-weight="400" fill="#08675D" text-anchor="start">Medium + setup</text>
+  </g>
+</svg>
