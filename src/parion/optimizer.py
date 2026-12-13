@@ -11,6 +11,8 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from .budget import _ledger_call
+from .bundled import inspect_catalog
+from .knowledge import empirical_prior
 from .flows import Embedding
 from .optimization_calibration import run_calibration
 from .optimization_policy import OptimizationPolicy, Outcome, Workload, fit, local_choice
@@ -40,7 +42,14 @@ class InferenceOptimizer:
     """Calibrate on representative tasks. Select locally without sending the prompt anywhere."""
 
     def __init__(self, *, reference: ModelProfile, candidates=(), rubric: str,
-                 workload_scope: str, policy: OptimizationPolicy | None = None, recovery_paths=()):
+                 workload_scope: str, policy: OptimizationPolicy | None = None, recovery_paths=(),
+                 use_bundled_evidence: bool = True, workload_kind: str | None = None):
+        if workload_kind is not None:
+            label(workload_kind, "workload kind")
+        self.workload_kind = workload_kind
+        if type(use_bundled_evidence) is not bool:
+            raise ValueError("use_bundled_evidence must be boolean")
+        self._use_bundled_evidence = use_bundled_evidence
         label(rubric, "versioned validator")
         label(workload_scope, "versioned workload population and history conditions")
         self.reference = reference
@@ -69,15 +78,33 @@ class InferenceOptimizer:
             self._tariffs[key] = _digest([self._tariffs[key], self._tariffs[reference.id]])
         self._namespace = _digest([rubric, workload_scope])
         self._scope = _digest([reference.id, self._identities, self._tariffs, rubric, workload_scope, asdict(self.policy)])
+        if workload_kind is not None:
+            self._scope = _digest([self._scope, workload_kind])
         self._cases = {}
         self._rows = {}
         self._sources = set()
         self._accounts = {}
         self._served = {}
+        self._prior_paused = False
         self._invalid = set()
         self._active = False
         self._study = ValidationStudy()
         self._fit = self._build({}, {})
+        self._bundled_evidence = inspect_catalog(
+            self.catalog, reference, rubric, workload_scope, self._recovery_paths,
+            enabled=use_bundled_evidence,
+        )
+
+        self._prior = (empirical_prior(self.catalog, reference, self.policy, rubric, workload_scope,
+                                       workload_kind, self._recovery_paths)
+                       if use_bundled_evidence and self._bundled_evidence["status"] != "invalid"
+                       else {"recommendation": None, "reason": self._bundled_evidence["reason"]})
+        self._bundled_evidence["empirical_prior"] = self._prior
+
+    @property
+    def bundled_evidence(self):
+        """Historical measurements and a candidate to investigate under this scope."""
+        return deepcopy(self._bundled_evidence)
 
     @property
     def policy(self):
@@ -244,6 +271,22 @@ class InferenceOptimizer:
             finally:
                 self._active = False
 
+    def _historical_candidate(self, request, session):
+        if self.policy.adoption_mode != "best_effort":
+            return None
+        prior = self._prior
+        if (not prior.get("recommendation") or self._active or self._invalid or self._cases or
+                self._accounts or self._study.frozen is not None or self._prior_paused):
+            return None
+        if (request.required or request.output_contract is not None or
+                (request.cache_read_tokens and session is None) or
+                (request.task is not None and request.task.value != "implementation")):
+            return None
+        if ((request.input_tokens is not None and request.input_tokens > prior["max_observed_input"]) or
+                (request.max_output_tokens is not None and request.max_output_tokens < prior["max_observed_output"])):
+            return None
+        return prior["recommendation"]
+
     def select(self, request: Request, *, workflow=None, embedding=None, session=None,
                max_cost_microusd=None):
         """Return a recommendation. A session is a pinned (config ID, revision) tuple."""
@@ -263,6 +306,9 @@ class InferenceOptimizer:
         novel = self._fit["strategy"] == "knn" and reason in {"insufficient_neighbors", "insufficient_local_evidence"}
         if novel:
             options = [(reference, "reference_for_unsupported_neighborhood")]
+        prior_id = self._historical_candidate(request, session)
+        if prior_id is not None:
+            options.insert(0, (prior_id, "historical_prior"))
         if session is not None:
             config_id, revision = session
             if config_id not in self._profiles or self._profiles[config_id].revision != revision:
@@ -270,12 +316,12 @@ class InferenceOptimizer:
             options = [(config_id, "session_affinity")]
         scoped = self._fit["workflow_alternatives"].get(workflow)
         strict = self.policy.require_workflow_quality
-        conservative = self.policy.adoption_mode == "conservative"
+        conservative = self.policy.adoption_mode in ("conservative", "best_effort")
         for config_id, why in options:
             if config_id is None or config_id in self._invalid:
                 continue
             metrics = (self._fit["alternatives"] if scoped is None else scoped).get(config_id, {})
-            if config_id != reference:
+            if config_id != reference and config_id != prior_id:
                 if novel or not allowed or (conservative and config_id != key):
                     continue
                 # A fallback or a pinned alternative needs its own scope-specific admission.
@@ -315,6 +361,8 @@ class InferenceOptimizer:
                 bound += self.policy.knn_overhead_microusd
             if max_cost_microusd is not None and (bound is None or bound > max_cost_microusd):
                 continue
+            if config_id == prior_id:
+                why = "historical_prior:" + self._prior["study"] + ":unverified_locally"
             if why == "default":
                 why = self._fit["rationale"]
             return OptimizationDecision(profile, why, workflow, self._scope, bound)
@@ -364,6 +412,8 @@ class InferenceOptimizer:
                     or obs.cost_microusd < (previous.cost_microusd or 0) or updated != obs):
                 raise ValueError("conflicting receipt for request ID")
             self._served[request_id] = obs
+        if not accepted and decision.reason.startswith("historical_prior:"):
+            self._prior_paused = True
         if changed:
             self._invalid.add(selected.id)
             self._study.invalidate("served_identity_changed")
@@ -449,6 +499,8 @@ class InferenceOptimizer:
                         accounts=self._accounts, recovery_paths=sorted(self._recovery_paths), invalid=sorted(self._invalid),
                         serving=self.serving_records() if include_serving else [])
         path = Path(path)
+        if self.policy.adoption_mode == "best_effort":
+            document["historical_prior_paused"] = self._prior_paused
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w", encoding="utf-8") as f:
             temp = Path(f.name)
             try:
@@ -471,7 +523,8 @@ class InferenceOptimizer:
             raise ValueError("incompatible plan schema, catalog, policy, rubric or workload scope")
         fresh = type(self)(reference=self.reference, candidates=self.catalog.models[1:],
                            policy=self.policy, rubric=self.rubric, workload_scope=self.workload_scope,
-                           recovery_paths=self._recovery_paths)
+                           recovery_paths=self._recovery_paths,
+                           use_bundled_evidence=self._use_bundled_evidence, workload_kind=self.workload_kind)
         for name, account in d["accounts"].items():
             label(name, "calibration run")
             for field in ("limit", "spent", "reserved"):
@@ -486,6 +539,10 @@ class InferenceOptimizer:
         served = {s.request_id: s for s in obs}
         if len(served) != len(obs) or not set(d["invalid"]) <= self._profiles.keys():
             raise ValueError("invalid serving records")
+        paused = d.get("historical_prior_paused", False)
+        if type(paused) is not bool:
+            raise ValueError("invalid prior state")
+        self._prior_paused = paused
         self._cases, self._rows, self._fit = fresh._cases, fresh._rows, fresh._fit
         self._sources = set(d["evidence"]["sources"])
         self._study = fresh._study

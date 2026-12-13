@@ -34,12 +34,15 @@ The host starts calibration with `optimizer.calibrate()` or imports compatible e
 
 ## Five-minute offline quickstart
 
-With Python 3.11 or later, install Parion from the source tree and run the synthetic invoice example:
+Install the standard Python package and initialize `InferenceOptimizer` with your reference, candidates, rubric and workload scope.
 
 ```sh
-python -m pip install .
-python examples/optimizer_quickstart.py
+pip install parion
 ```
+
+Parion includes offline measurements from 29 studies. A compatible Python patch workload can opt into a lower reasoning effort before local calibration. The default conservative policy requires local qualification. [Bundled evidence and best-effort selection](docs/bundled-evidence.md)
+
+From a source checkout, run the synthetic example with `python examples/optimizer_quickstart.py`.
 
 The example quotes a ceiling of 360 micro-USD and simulates 36 evaluations across 12 cases. It saves the plan and loads it into a fresh optimizer, then grades one serving request and projects costs for 100 submissions. It explicitly enables exploratory activation because this is a small fixture. You don't need credentials, a model endpoint or an embedding service.
 

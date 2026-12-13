@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0rc1
+
+- Bundle historical evidence and an offline, opt-in best-effort reasoning policy for compatible workloads.
+- Expose deidentified research observations and preserve local qualification and request constraints.
+
 ## 0.1.0
 
 - Reconciles cancellation before the serving executor starts and preserves outstanding charges after handoff.

@@ -76,7 +76,7 @@ class OptimizationPolicy:
     extra_per_submission_microusd: int = 0
 
     def __post_init__(self):
-        if self.adoption_mode not in ("conservative", "exploratory", "report_only"):
+        if self.adoption_mode not in ("conservative", "exploratory", "report_only", "best_effort"):
             raise ValueError("unknown adoption mode")
         if type(self.allow_experimental) is not bool or type(self.require_workflow_quality) is not bool:
             raise ValueError("strategy and workflow flags must be boolean")

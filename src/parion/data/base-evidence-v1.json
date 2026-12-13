@@ -1,0 +1,209 @@
+{
+  "classification": "exploratory",
+  "created": "2026-12-13",
+  "license": "Apache-2.0",
+  "limitations": [
+    "Independent issues in the code pilot, with six per split. One holdout specification omitted a record constraint.",
+    "The exact-JSON calibration and holdout reuse six templates. Three rejected requests for a different deployment were excluded.",
+    "One timed-out code submission lacks usage. Token totals sum only known receipts."
+  ],
+  "provenance": "Owner-authorized aggregates of two personal Codex CLI pilots. Requested aliases and efforts only. No provider revision or effective effort attestation.",
+  "qualification": "informational_only",
+  "revision_attested": false,
+  "schema": 1,
+  "studies": [
+    {
+      "cells": [
+        {
+          "accepted": 6,
+          "cached_input_tokens": 2816,
+          "effort": "high",
+          "input_tokens": 22559,
+          "known_usage": 6,
+          "model": "gpt-5.6-luna",
+          "output_tokens": 13300,
+          "p95_ms": 71445,
+          "reasoning_output_tokens": 11686,
+          "split": "calibration",
+          "submitted": 6
+        },
+        {
+          "accepted": 5,
+          "cached_input_tokens": 2816,
+          "effort": "high",
+          "input_tokens": 19847,
+          "known_usage": 5,
+          "model": "gpt-5.6-luna",
+          "output_tokens": 12111,
+          "p95_ms": 150011,
+          "reasoning_output_tokens": 10229,
+          "split": "holdout",
+          "submitted": 6
+        },
+        {
+          "accepted": 4,
+          "cached_input_tokens": 0,
+          "effort": "low",
+          "input_tokens": 22778,
+          "known_usage": 6,
+          "model": "gpt-5.6-luna",
+          "output_tokens": 4486,
+          "p95_ms": 38026,
+          "reasoning_output_tokens": 2834,
+          "split": "calibration",
+          "submitted": 6
+        },
+        {
+          "accepted": 5,
+          "cached_input_tokens": 2816,
+          "effort": "low",
+          "input_tokens": 23350,
+          "known_usage": 6,
+          "model": "gpt-5.6-luna",
+          "output_tokens": 5237,
+          "p95_ms": 33741,
+          "reasoning_output_tokens": 2813,
+          "split": "holdout",
+          "submitted": 6
+        },
+        {
+          "accepted": 6,
+          "cached_input_tokens": 14592,
+          "effort": "high",
+          "input_tokens": 29624,
+          "known_usage": 6,
+          "model": "gpt-5.6-sol",
+          "output_tokens": 8425,
+          "p95_ms": 83415,
+          "reasoning_output_tokens": 6834,
+          "split": "calibration",
+          "submitted": 6
+        },
+        {
+          "accepted": 5,
+          "cached_input_tokens": 12160,
+          "effort": "high",
+          "input_tokens": 30196,
+          "known_usage": 6,
+          "model": "gpt-5.6-sol",
+          "output_tokens": 14975,
+          "p95_ms": 127561,
+          "reasoning_output_tokens": 12560,
+          "split": "holdout",
+          "submitted": 6
+        },
+        {
+          "accepted": 6,
+          "cached_input_tokens": 14592,
+          "effort": "low",
+          "input_tokens": 29405,
+          "known_usage": 6,
+          "model": "gpt-5.6-sol",
+          "output_tokens": 5645,
+          "p95_ms": 39046,
+          "reasoning_output_tokens": 3991,
+          "split": "calibration",
+          "submitted": 6
+        },
+        {
+          "accepted": 5,
+          "cached_input_tokens": 14592,
+          "effort": "low",
+          "input_tokens": 30196,
+          "known_usage": 6,
+          "model": "gpt-5.6-sol",
+          "output_tokens": 6074,
+          "p95_ms": 34487,
+          "reasoning_output_tokens": 3767,
+          "split": "holdout",
+          "submitted": 6
+        }
+      ],
+      "effort_key": "model_reasoning_effort",
+      "historical_choice": [
+        "gpt-5.6-sol",
+        "low"
+      ],
+      "id": "personal-code-v1",
+      "policy": "exploratory fixed, minimum 2% gain, maximum 5 percentage point acceptance loss",
+      "provider": "personal-codex",
+      "reference": [
+        "gpt-5.6-sol",
+        "high"
+      ],
+      "rubric": "historical-upstream-tests-v1",
+      "scope": "private-real-code-token-units-v1"
+    },
+    {
+      "cells": [
+        {
+          "accepted": 12,
+          "cached_input_tokens": 19456,
+          "effort": "high",
+          "input_tokens": 51176,
+          "known_usage": 12,
+          "model": "gpt-5.6-sol",
+          "output_tokens": 1373,
+          "p95_ms": 7878,
+          "reasoning_output_tokens": 1105,
+          "split": "calibration",
+          "submitted": 12
+        },
+        {
+          "accepted": 12,
+          "cached_input_tokens": 26752,
+          "effort": "high",
+          "input_tokens": 51176,
+          "known_usage": 12,
+          "model": "gpt-5.6-sol",
+          "output_tokens": 1195,
+          "p95_ms": 7453,
+          "reasoning_output_tokens": 930,
+          "split": "holdout",
+          "submitted": 12
+        },
+        {
+          "accepted": 9,
+          "cached_input_tokens": 12160,
+          "effort": "low",
+          "input_tokens": 38390,
+          "known_usage": 9,
+          "model": "gpt-5.6-sol",
+          "output_tokens": 745,
+          "p95_ms": 6664,
+          "reasoning_output_tokens": 534,
+          "split": "calibration",
+          "submitted": 9
+        },
+        {
+          "accepted": 12,
+          "cached_input_tokens": 30080,
+          "effort": "low",
+          "input_tokens": 51176,
+          "known_usage": 12,
+          "model": "gpt-5.6-sol",
+          "output_tokens": 1039,
+          "p95_ms": 8473,
+          "reasoning_output_tokens": 774,
+          "split": "holdout",
+          "submitted": 12
+        }
+      ],
+      "effort_key": "model_reasoning_effort",
+      "historical_choice": [
+        "gpt-5.6-sol",
+        "high"
+      ],
+      "id": "personal-exact-json-v1",
+      "policy": "conservative fixed, retained reference",
+      "provider": "codex-chatgpt",
+      "reference": [
+        "gpt-5.6-sol",
+        "high"
+      ],
+      "rubric": "exact-json-v1",
+      "scope": "synthetic-six-flows-v1"
+    }
+  ],
+  "version": "1"
+}
