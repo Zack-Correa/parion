@@ -4,7 +4,7 @@
 
 **Evidence-driven model and reasoning-effort optimization for AI applications.**
 
-If you use the same expensive model and reasoning setting for every request, it can be hard to tell how much inference you actually need. Parion is a local-first Python SDK that compares alternatives against your current configuration. Give it a validator and a budget, and it recommends the simplest economical plan that meets your quality requirements.
+If you use the same expensive model and reasoning setting for every request, it can be hard to tell how much inference you actually need. Parion is a local-first Python SDK that compares alternatives against your current configuration. Your application starts calibration with a validator and a budget. Parion can recommend a cheaper configuration; conservative adoption requires independent validation before serving it.
 
 Python 3.11 to 3.14 target · Zero mandatory runtime dependencies · Apache 2.0
 
@@ -60,12 +60,12 @@ Give the optimizer a versioned catalog, rubric and workload scope. At startup, c
 from parion import Request
 from parion.serving import serve_budgeted
 
-async def serve_invoice(optimizer, ledger, request_id, text, input_tokens, execute):
+async def serve_invoice(optimizer, ledger, attempt_id, text, input_tokens, execute):
     request = Request(text, output_contract="json", input_tokens=input_tokens,
                       max_output_tokens=64)
     return await serve_budgeted(
         optimizer, request, workflow="invoice", ledger=ledger,
-        session_id="invoice-service", attempt_id=request_id,
+        session_id="invoice-service", attempt_id=attempt_id,
         max_cost_microusd=200, execute=execute,
     )
 ```

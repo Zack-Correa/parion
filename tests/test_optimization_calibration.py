@@ -153,8 +153,10 @@ class CalibrationTests(unittest.IsolatedAsyncioTestCase):
         with patch("parion.optimization_calibration.time.perf_counter_ns", side_effect=ticks):
             result = await self.run_batch([self.case, Workload("c2", "draft", replay_safe=True)],
                                           execute=AsyncMock(return_value=CalibrationReceipt("ok", 21, 12)))
-        self.assertEqual(result.observations[("c1", "writer")], Outcome(True, 21, 20))
-        self.assertEqual(result.skipped, {("c2", "writer"): "budget"})
+        first, = result.dispatch_order
+        self.assertEqual(result.observations, {first: Outcome(True, 21, 20)})
+        remaining, = {("c1", "writer"), ("c2", "writer")} - {first}
+        self.assertEqual(result.skipped, {remaining: "budget"})
         self.assertEqual(result.balance, BudgetBalance(20, 21, 0))
 
     async def test_facade_embedding_resume_incremental_batch_and_local_query(self):
@@ -223,6 +225,7 @@ class CalibrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.order_seed, 17)
         self.assertEqual(list(result.dispatch_order), seen)
         self.assertEqual(len(set(seen)), 21)
+        self.assertGreater(len({case for case, _ in seen[:3]}), 1)
         self.assertGreater(len({row[1] for row in seen[::3]}), 1)
         self.assertEqual(result.balance.reserved, 10)
         for i, event in enumerate(result.dispatches):
@@ -294,3 +297,18 @@ class CalibrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.observations[("c1", "writer")], Outcome(True, None, 3, 2))
         self.assertEqual(result.balance.spent, 4)
         self.options["execute"].assert_not_awaited()
+
+    async def test_resume_case_major_journal_keeps_its_order_and_grades(self):
+        import sqlite3
+        from contextlib import closing
+        # The previous release stored the decimal seed in a three-column table.
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("""CREATE TABLE calibration_order (
+                session_id TEXT, rubric TEXT, seed TEXT, PRIMARY KEY(session_id, rubric))""")
+            db.execute("INSERT INTO calibration_order VALUES ('trial','draft-v1','0')")
+        cases = [replace(self.case, case_id=key) for key in ("a", "b", "c")]
+        first = await self.run_batch(cases[:1])
+        resumed = await self.run_batch(cases[::-1])
+        self.assertEqual(resumed.dispatch_order, (("a", "writer"), ("b", "writer"), ("c", "writer")))
+        self.assertEqual(first.observations[("a", "writer")], resumed.observations[("a", "writer")])
+        self.assertEqual(self.options["execute"].await_count, 3)

@@ -68,13 +68,23 @@ def _latencies(rows, penalty, overhead_ms=0):
     accepted = [v for x, v in zip(rows, elapsed) if x.accepted]
     penalized = [v if x.accepted else max(v, penalty) for x, v in zip(rows, elapsed)] if penalty else []
     p95 = quantile(penalized, .95)
+    # A nearest-rank value may tie across outcomes. Attribute it only when
+    # every submission at that value has the same acceptance status.
+    attribution = "unavailable"
+    if p95 is not None:
+        matches = {x.accepted for x, value in zip(rows, penalized) if value == p95}
+        if matches == {True}:
+            attribution = "accepted"
+        elif matches == {False}:
+            attribution = "failure_at_penalty" if p95 == penalty else "failure_above_penalty"
+        else:
+            attribution = "mixed_tie"
     return dict(submitted_n=len(rows), accepted_n=len(accepted), raw_p95_ms=quantile(elapsed,.95),
                 accepted_p95_ms=quantile(accepted,.95), penalty_ms=penalty,
                 penalized_median_ms=quantile(penalized,.5), penalized_p95_ms=p95,
                 deadline_completion_rate=(sum(v <= penalty for v in accepted)/len(rows)
                                           if rows and penalty else None),
-                penalty_saturated=(bool(penalized) and p95 == penalty and
-                                   len(accepted) < math.ceil(.95*len(rows))))
+                penalty_saturated=attribution == "failure_at_penalty", p95_attribution=attribution)
 
 
 def _units(rows, overhead=(0, 0)):
@@ -321,8 +331,14 @@ def format_report(report):
         lines.append(f"Penalized median {_show(latency['penalized_median_ms'])} ms, "
                      f"p95 {_show(latency['penalized_p95_ms'])} ms on {latency['submitted_n']} submissions. "
                      f"Accepted-only p95 {_show(latency['accepted_p95_ms'])} ms on {latency['accepted_n']} accepts.")
-        if latency["penalty_saturated"]:
-            lines.append("Failures put the p95 at the deadline penalty, limiting its ability to rank plans.")
+        explanation = {
+            "failure_at_penalty": "Failures put the p95 at the configured failure penalty.",
+            "failure_above_penalty": "Failed submissions took longer than the penalty at p95.",
+            "accepted": "The penalized p95 corresponds to successful submissions.",
+            "mixed_tie": "Successful and failed submissions tie at p95; attribution is ambiguous.",
+        }.get(latency.get("p95_attribution"))
+        if explanation:
+            lines.append(explanation)
     for title, key in (("Failure categories", "failure_categories"), ("Recovery actions", "recovery_actions")):
         if report.get(key):
             lines.append(title + " include " + ", ".join(

@@ -172,3 +172,78 @@ class DispatchSafetyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(subattempts, [("path-1", 1), ("path-1", 2)])
         self.assertEqual(self.ledger.balance("composite").available, 8)
         self.assertEqual(self.ledger.unresolved_turns("composite"), ())
+
+    async def test_cancellation_at_transaction_boundaries(self):
+        from parion import ServingReceipt, serve_budgeted
+        for method, after_commit, expected_spend in (
+            ("reserve", False, 0), ("reserve", True, 0),
+            ("begin_dispatch", False, 0), ("begin_dispatch", True, 0),
+            ("settle", False, 2), ("settle", True, 2),
+        ):
+            with self.subTest(method=method, after_commit=after_commit):
+                purse = f"{method}-{after_commit}"
+                self.ledger.create_session(purse, 10)
+                entered, finish = threading.Event(), threading.Event()
+                ledger = SessionBudgetLedger(self.path)
+                original = getattr(ledger, method)
+
+                def blocked(*args, **kwargs):
+                    if after_commit:
+                        original(*args, **kwargs)
+                    entered.set()
+                    if not finish.wait(5):
+                        raise TimeoutError("test transaction was not resumed")
+                    if not after_commit:
+                        original(*args, **kwargs)
+
+                setattr(ledger, method, blocked)
+                execute = AsyncMock(return_value=ServingReceipt("ok", 2))
+                args = dict(session_id=purse, attempt_id="one", execute=execute)
+                task = asyncio.create_task(serve_budgeted(self.optimizer, self.request,
+                                                          ledger=ledger, **args))
+                try:
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 3))
+                    if method != "reserve" or after_commit:
+                        with self.assertRaises(TurnConflict):
+                            await serve_budgeted(self.optimizer, self.request, ledger=self.ledger, **args)
+                    task.cancel()
+                    await asyncio.sleep(0)
+                    task.cancel()
+                finally:
+                    finish.set()
+                with self.assertRaises(asyncio.CancelledError):
+                    await task
+                self.assertEqual(execute.call_count, int(method == "settle"))
+                self.assertEqual(self.ledger.unresolved_turns(purse), ())
+                self.assertEqual(self.ledger.balance(purse).spent, expected_spend)
+                with self.assertRaises(TurnConflict):
+                    await serve_budgeted(self.optimizer, self.request, ledger=self.ledger, **args)
+
+    async def test_cancelled_losing_claim_cannot_clear_another_dispatch(self):
+        from parion import serve_budgeted
+        entered, finish = threading.Event(), threading.Event()
+        other = SessionBudgetLedger(self.path)
+
+        class PausedClaim(SessionBudgetLedger):
+            def begin_dispatch(self, *key):
+                entered.set()
+                if not finish.wait(5):
+                    raise TimeoutError("test claim was not resumed")
+                super().begin_dispatch(*key)
+
+        ledger = PausedClaim(self.path)
+        ledger.create_session("shared", 10)
+        execute = AsyncMock()
+        task = asyncio.create_task(serve_budgeted(self.optimizer, self.request, ledger=ledger,
+                                                  session_id="shared", attempt_id="one", execute=execute))
+        try:
+            self.assertTrue(await asyncio.to_thread(entered.wait, 3))
+            other.begin_dispatch("shared", "one")
+            task.cancel()
+        finally:
+            finish.set()
+        with self.assertRaises(TurnConflict):
+            await task
+        execute.assert_not_called()
+        self.assertEqual(other.unresolved_turns("shared"), (("one", "dispatched"),))
+        self.assertEqual(other.balance("shared").reserved, 5)

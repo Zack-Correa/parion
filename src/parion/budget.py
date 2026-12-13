@@ -291,9 +291,19 @@ async def _ledger_call(operation, *args, on_cancel=None, **kwargs):
     try:
         return await asyncio.shield(pending)
     except asyncio.CancelledError:
-        await pending
-        if on_cancel is not None:
-            await asyncio.to_thread(on_cancel)
+        async def finish_transaction():
+            # Run cleanup only if this caller's transaction actually succeeded.
+            await pending
+            if on_cancel is not None:
+                await asyncio.to_thread(on_cancel)
+
+        cleanup = asyncio.create_task(finish_transaction())
+        while not cleanup.done():
+            try:
+                await asyncio.shield(cleanup)
+            except asyncio.CancelledError:
+                continue
+        cleanup.result()
         raise
 
 

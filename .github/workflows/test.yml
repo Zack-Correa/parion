@@ -1,12 +1,49 @@
 name: Verify Parion distributions
 
-on: [push, pull_request, workflow_dispatch, workflow_call]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      artifact-id:
+        description: Immutable bundle verified by the installation matrix
+        value: ${{ jobs.build.outputs.artifact-id }}
 
 permissions:
   contents: read
 
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      artifact-id: ${{ steps.bundle.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.14"
+      - name: Build wheel from sdist and inspect both distributions
+        run: |
+          python -m pip install build twine
+          python -m build --outdir bundle/dist
+          python -m twine check --strict bundle/dist/*
+          python .github/scripts/inspect_dist.py bundle/dist
+          cd bundle
+          printf '%s\n' "$GITHUB_SHA" > SOURCE
+          sha256sum dist/* > SHA256SUMS
+          cat SOURCE SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        id: bundle
+        with:
+          name: parion-distributions-${{ github.run_id }}-${{ github.run_attempt }}
+          path: bundle/
+          if-no-files-found: error
+
   installed-package:
+    needs: build
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -14,49 +51,32 @@ jobs:
         os: [ubuntu-latest, macos-latest]
         python: ["3.11", "3.12", "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: ${{ matrix.python }}
-      - name: Build sdist and wheel from sdist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: bundle
+          merge-multiple: true
+      - name: Verify and install both artifacts
         run: |
-          python -m pip install build
-          python -m build
-      - name: Test clean wheel and source installations
-        working-directory: ${{ runner.temp }}
-        run: |
-          for artifact in "$GITHUB_WORKSPACE"/dist/*; do
-            python -m venv candidate
-            candidate/bin/python -m pip install "$artifact"
-            candidate/bin/python "$GITHUB_WORKSPACE/examples/release/minimal.py"
-            candidate/bin/python "$GITHUB_WORKSPACE/examples/release/coding_workflow.py"
-            for example in "$GITHUB_WORKSPACE"/examples/*.py; do
-              candidate/bin/python "$example"
-            done
-            candidate/bin/parion-profile --help
-            candidate/bin/parion-replay
-            candidate/bin/python -m pip install "${artifact}[http,openai]"
-            candidate/bin/python -m pip check
-            candidate/bin/python -m unittest discover -s "$GITHUB_WORKSPACE/tests"
-            candidate/bin/python "$GITHUB_WORKSPACE/examples/release/validated.py"
-            rm -r candidate
-          done
+          cd bundle
+          test "$(cat SOURCE)" = "$GITHUB_SHA"
+          shasum -a 256 -c SHA256SUMS
+          bash ../.github/scripts/verify-install.sh dist
 
   ci-required:
     name: ci-required
-    needs: [installed-package]
+    needs: [build, installed-package]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
-      - name: Require all distribution checks to pass
-        env:
-          MATRIX_RESULT: ${{ needs.installed-package.result }}
-        run: |
-          if [ "$MATRIX_RESULT" != "success" ]; then
-            echo "Distribution checks ended with: $MATRIX_RESULT"
-            exit 1
-          fi
-          echo "All distribution checks passed."
+      - env:
+          BUILD: ${{ needs.build.result }}
+          MATRIX: ${{ needs.installed-package.result }}
+        run: test "$BUILD" = success && test "$MATRIX" = success

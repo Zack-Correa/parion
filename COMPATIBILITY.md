@@ -35,7 +35,7 @@ registry.reactivate(
 catalog = registry.catalog()
 ```
 
-Refresh serving workers' catalog snapshots after the change.
+The host attests authorization for this exact revision. Preserve the approving actor, reason, revision and time in your audit trail before reactivation. The registry removes the decommission record when reactivating. Refresh serving workers' catalog snapshots after the change.
 
 When a serving receipt shows a different identity, review the actual deployment and stop using its old qualification. Register the current profile in a fresh optimizer with a versioned workload scope. Calibrate compatible outcomes and validate a newly frozen plan using disjoint clusters. Keep split history across optimizer instances. [Qualification](docs/qualification.md) · [Budget reconciliation](docs/serving.md)
 

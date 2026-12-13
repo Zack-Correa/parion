@@ -111,11 +111,15 @@ class _Journal:
 
     def register_seed(self, session, rubric, seed):
         with self.ledger._transaction() as db:
-            db.execute("INSERT OR IGNORE INTO calibration_order VALUES (?,?,?)", (session, rubric, str(seed)))
+            # Bare integer seeds identify existing case-major journals. Encoding
+            # the version here also makes older runners reject new schedules.
+            contract = f"grid-v2:{seed}"
+            db.execute("INSERT OR IGNORE INTO calibration_order VALUES (?,?,?)", (session, rubric, contract))
             prior = db.execute("SELECT seed FROM calibration_order WHERE session_id=? AND rubric=?",
                                (session, rubric)).fetchone()[0]
-            if prior != str(seed):
+            if prior not in (str(seed), contract):
                 raise ValueError("order seed differs from the durable calibration schedule")
+            return prior == contract
 
     def claim(self, session, rubric, case, profile, turn, bound, tariff):
         native = profile.execution
@@ -391,13 +395,12 @@ async def run_calibration(
     await _ledger_call(ledger.create_session, session_id, budget_microusd)
     journal, turn_ids, observations, skipped, pending, tariffs = await _prepare(
         cases, candidates, known, ledger, session_id, rubric, upper_bound, configuration_scopes, pricing_scopes)
-    await _ledger_call(journal.register_seed, session_id, rubric, order_seed)
-    # A keyed hash gives every case its own stable permutation of configurations.
-    # Its relative ordering survives filtering, input reordering and process restart.
+    grid_order = await _ledger_call(journal.register_seed, session_id, rubric, order_seed)
+    # Rank each pair independently so filtering or resuming preserves relative order.
     def order(item):
         case, profile = item[:2]
         key = json.dumps([order_seed, case.case_id, profile.id], separators=(",", ":")).encode()
-        return case.case_id, hashlib.sha256(key).digest()
+        return ("" if grid_order else case.case_id, hashlib.sha256(key).digest(), case.case_id, profile.id)
 
     for case, profile, pair, turn, bound in sorted(pending, key=order):
         try:

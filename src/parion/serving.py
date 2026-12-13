@@ -30,11 +30,12 @@ async def serve_budgeted(
 ) -> tuple[OptimizationDecision, ServingReceipt]:
     """Select and reserve the full token/tariff bound before one host dispatch.
 
-    Create the session beforehand. Use the same unique attempt ID for retries
-    of this submission. The transport must enforce the token envelope, disable
-    implicit retries, and return authoritative cost (None for unknown).
-    Unknown usage, transport loss and cancellation after claim retain the bound.
-    Reconcile with ledger.settle when the billing receipt becomes available.
+    Create the session beforehand. Use a durable attempt ID per authorized
+    execution. A duplicate ID prevents another handoff. Reconcile an existing
+    attempt under its original ID. The host may group attempts by submission.
+    The transport must enforce the token envelope, disable implicit retries
+    and return authoritative cost (None for unknown). After executor invocation,
+    unknown usage and cancellation retain the bound until reconciliation.
 
     A selected experimental recovery path needs explicit replay safety and a
     pure whole_path_bound quote covering all attempts, context and fees. Its
@@ -66,7 +67,10 @@ async def serve_budgeted(
     key = (session_id, attempt_id)
     await _ledger_call(ledger.reserve, *key, bound, on_cancel=lambda: ledger.release(*key))
     try:
-        await _ledger_call(ledger.begin_dispatch, *key)
+        # Only the successful claimant reaches this callback. Cancellation here
+        # prevents this coroutine from invoking execute, proving zero liability.
+        await _ledger_call(ledger.begin_dispatch, *key,
+                           on_cancel=lambda: ledger.settle(*key, inference_cost=0))
     except PolicyUnsatisfied:
         await _ledger_call(ledger.release, *key)
         raise
