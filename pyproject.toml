@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "parion"
-version = "0.1.0rc1"
+version = "0.1.0"
 description = "Host-driven inference optimization with calibration, validation and bounded recovery"
 readme = "docs/package-index.md"
 requires-python = ">=3.11"

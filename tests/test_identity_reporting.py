@@ -45,3 +45,23 @@ class CompatibilityTests(unittest.TestCase):
         self.assertEqual(latency["accepted_p95_ms"],5)
         self.assertEqual(latency["deadline_completion_rate"],.8)
         self.assertTrue(latency["penalty_saturated"])
+
+    def test_penalized_percentile_attribution(self):
+        from parion.optimization_report import _latencies
+        for samples, penalty, expected, attribution in [
+            ([(False, 10)], 50, 50, "failure_at_penalty"),
+            ([(True, 5), (False, 60)], 50, 60, "failure_above_penalty"),
+            ([(True, 80), (False, 60)], 50, 80, "accepted"),
+            ([(True, 50), (False, 10)], 50, 50, "mixed_tie"),
+            ([(True, 60), (False, 60)], 50, 60, "mixed_tie"),
+            ([(True, 5)], 50, 5, "accepted"),
+            ([], 50, None, "unavailable"),
+            ([(False, 10)], None, None, "unavailable"),
+        ]:
+            with self.subTest(samples=samples, penalty=penalty):
+                rows = [Outcome(ok, 1, elapsed) for ok, elapsed in samples]
+                data = _latencies(rows, penalty)
+                self.assertEqual((data["penalized_p95_ms"], data["p95_attribution"]), (expected, attribution))
+                self.assertEqual(data["penalty_saturated"], attribution == "failure_at_penalty")
+                self.assertEqual(data["submitted_n"], len(samples))
+                self.assertEqual(data["accepted_n"], sum(ok for ok, _ in samples))

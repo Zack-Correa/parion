@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0
+
+- Reconciles cancellation before the serving executor starts and preserves outstanding charges after handoff.
+- Schedules new calibration journals across case and configuration pairs, while resuming earlier journals in their original order.
+- Reports whether penalized p95 reflects slow successes, failures at or above the penalty, or tied outcomes.
+
+First stable package release (beta-stage API). Includes the rc1 capabilities below, updated package metadata, installation and serving documentation, consistent session terminology, and release CI.
+
 ## 0.1.0rc1
 
 - Introduces the `parion` package and command-line tools for local inference configuration selection. The default optimizer compares fixed configurations on a versioned workload and rubric.
