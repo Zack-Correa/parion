@@ -1,6 +1,6 @@
 # Evidence and economics
 
-The examples in this source tree use deterministic synthetic responses and simulated charges. You can reproduce the fixtures locally. They demonstrate calibration, selection, validation and accounting. An estimate of production savings requires measurements on the intended workload and tariff.
+The examples use deterministic synthetic responses and simulated charges. Run them locally to see how calibration, selection, validation and accounting work. To estimate production savings, measure the configurations on your own workload using the applicable tariff.
 
 ## Reproduce the invoice comparison
 
@@ -12,7 +12,7 @@ Run `python examples/optimizer_quickstart.py` from an installed source checkout.
 | Medium, selected | 12 / 12 | 48 | 4 | 4 |
 | Low | 8 / 12 | 24 | 2 | 3 |
 
-The per-acceptance denominator counts only accepted results. Its numerator includes charges for failed submissions. Low has the lowest cost per submission and per acceptance, but its 4/12 observed loss exceeds the quality allowance. The medium decision comes from exploratory calibration and uses the same fixture to select and describe the plan. [Runnable source](examples/optimizer_quickstart.py)
+Cost per acceptance divides the total charge, including failed submissions, by the number of accepted results. Low is cheapest by either cost metric, but its 4/12 observed loss exceeds the quality allowance. The exploratory calibration selects medium and reports its performance on the same fixture. [Runnable source](examples/optimizer_quickstart.py)
 
 ## Compare cumulative cost at equal output
 
@@ -26,7 +26,7 @@ The example projects one calibration and fixed workload mix, acceptance rates an
 
 ![Conceptual candidate configurations, with a lower-cost selected configuration and a more expensive reference above the application quality threshold.](docs/assets/inference-frontier.svg)
 
-This is a conceptual illustration. The points and shaded region represent hypothetical choices, without measured frontier coordinates or a quality equivalence claim. Latency can be a further objective or constraint.
+The points and shaded region show hypothetical choices. They do not establish a measured frontier or quality equivalence. Latency can also be an objective or constraint.
 
 ## Read a report
 
@@ -42,4 +42,4 @@ A replay recalculates metrics from recorded outcomes. Independent regrading requ
 
 ## Interpret latency
 
-Raw elapsed time includes every observed submission. Accepted-only latency excludes failures and can favor a configuration that fails the harder cases. With a configured failure penalty, the report scores a failed submission at the larger of the penalty and its elapsed time. Read the reported median, p95 and deadline-completion rate along with their submitted and accepted counts. A p95 saturated at the failure penalty has little ability to distinguish completion speeds.
+Raw elapsed time includes every observed submission. Accepted-only latency excludes failures and can favor a configuration that fails the harder cases. With a configured failure penalty, the report scores a failed submission at the larger of the penalty and its elapsed time. Read the reported median, p95 and deadline-completion rate along with their submitted and accepted counts. When p95 reaches the failure penalty, it tells you little about differences in completion speed.

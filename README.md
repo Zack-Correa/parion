@@ -1,58 +1,49 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/parion-wordmark-dark.svg">
-  <img alt="Parion" src="docs/assets/parion-wordmark-light.svg" width="286">
-</picture>
+![Parion — Intelligence, without excess. The right model. The right effort.](docs/assets/hero.svg)
 
-# Intelligence, without excess.
+# Parion
 
-**Evidence-driven model and reasoning-effort optimization.**
+**Evidence-driven model and reasoning-effort optimization for AI applications.**
 
-Spend less on AI inference. Stop guessing which model and reasoning effort to use.
+If you use the same expensive model and reasoning setting for every request, it can be hard to tell how much inference you actually need. Parion is a local-first Python SDK that compares alternatives against your current configuration. Give it a validator and a budget, and it recommends the simplest economical plan that meets your quality requirements.
 
-Parion is a local-first Python SDK that compares configurations against the one your users already rely on. Bring representative tasks, a validator and a budget. The result can be a smaller model, the same model with less reasoning, or a reason to keep the reference.
+Python 3.11 to 3.14 target · Zero mandatory runtime dependencies · Apache 2.0
 
-CPython 3.11–3.14 target · Zero mandatory runtime dependencies · Apache 2.0
+[Quickstart](#five-minute-offline-quickstart) · [Integration](#integrate-a-serving-request) · [Capabilities](#capabilities) · [Evidence and economics](PUBLICATION.md)
 
-## What a cheaper accepted result looks like
+## See the optimization in action
 
-In the **offline synthetic quickstart**, high and medium effort each extract all 12 invoice IDs. Medium costs 4 simulated micro-USD per accepted invoice against 10 for high. Low is cheaper still, but misses four invoices and exceeds the three-percentage-point quality allowance.
+![Synthetic example: 60% lower simulated serving cost with medium effort, 12/12 accepted for both medium and high; low accepts only 8/12.](docs/assets/synthetic-results.svg)
 
-![Synthetic invoice calibration. High accepts 12 of 12 at 10 micro-USD per acceptance, medium accepts 12 of 12 at 4, and low accepts 8 of 12 at 3.](docs/assets/synthetic-results.svg)
+In the reproducible offline invoice fixture, medium effort costs 4 simulated micro-USD per accepted invoice versus 10 for high. Both accept all 12 invoices. Low is cheaper, but misses four and exceeds the three-percentage-point quality allowance.
 
-The fixture supplies every response and charge. These figures illustrate the selection rule, exclude setup and provide no estimate of live-model performance. [Fixture and arithmetic](PUBLICATION.md)
+The fixture supplies deterministic synthetic responses and simulated charges. It excludes calibration costs and does not measure or predict live-model savings. [Fixture and arithmetic](PUBLICATION.md).
 
-## Why evaluate both model and effort?
+## Compare models and reasoning settings
 
-An application often uses one expensive configuration across every request. A model change can affect the output contract, and a native reasoning setting can change the cost or time to a validated answer. Parion compares the combinations your host can execute against the same application validator.
+![Conceptual quality–cost comparison: a lower-cost candidate and an expensive reference both above the application quality threshold.](docs/assets/inference-frontier.svg)
 
-![Illustrative model-by-effort matrix showing supported combinations, a candidate and a reference.](docs/assets/configuration-space.svg)
+Depending on the workload, you might be able to use a smaller model or reduce the reasoning effort of your current model. Sometimes the original configuration is still the best choice. Parion tests these alternatives because price, model size and native thinking effort alone cannot establish quality.
 
-The columns illustrate one possible catalog. Register provider-supported combinations and measure them on your workload. A shared effort label carries no cross-provider quality ranking. [Cost and quality diagram](docs/assets/inference-frontier.svg) · [Configuration identity](COMPATIBILITY.md)
+[Explore the model × reasoning-effort configuration space](docs/assets/configuration-space.svg). Settings are provider-native; shared labels do not imply equivalent capabilities.
 
 ## How it works
 
-![Start with a reference, candidates, validator and budget. Calibrate, choose a qualified fixed setting or retain the reference, validate a frozen plan, then serve and monitor. Paid revalidation requires authorization.](docs/assets/optimization-flow.svg)
+![Five-stage pipeline: define workload, calibrate, choose a fixed configuration or retain the reference, validate the frozen plan, serve and observe.](docs/assets/optimization-flow.svg)
 
-| Typical heuristic router | Parion |
-| --- | --- |
-| Starts with a rule for choosing a model per request | First tests whether one fixed model and effort meets the workload target |
-| Uses a predefined signal to make routing decisions | Compares candidate outcomes under the application's validator |
-| Estimates the cost of a request | Accounts for setup and serving at equal accepted output |
-
-With insufficient evidence Parion can retain an eligible reference. If the reference also violates a hard request constraint, selection raises `PolicyUnsatisfied`.
+By default, Parion calibrates a fixed configuration for your workload. Workflow overrides, KNN and adaptive recovery require explicit experimental opt-in. If the evidence is insufficient, Parion can keep an eligible reference. If no configuration meets the hard request constraints, selection raises `PolicyUnsatisfied`.
 
 ## Five-minute offline quickstart
 
-From the source tree, with Python 3.11 or later, install into your environment and run the synthetic invoice calibration.
+With Python 3.11 or later, install Parion from the source tree and run the synthetic invoice example:
 
 ```sh
 python -m pip install .
 python examples/optimizer_quickstart.py
 ```
 
-The example quotes a 360 micro-USD ceiling, simulates 36 evaluations, saves the resulting plan, loads it in a fresh optimizer, grades one serving request and projects costs for 100 submissions. It explicitly enables **exploratory** activation so you can exercise the lifecycle on 12 cases. No credentials, model endpoint or embedding service are needed.
+The example quotes a ceiling of 360 micro-USD and simulates 36 evaluations across 12 cases. It saves the plan and loads it into a fresh optimizer, then grades one serving request and projects costs for 100 submissions. It explicitly enables exploratory activation because this is a small fixture. You don't need credentials, a model endpoint or an embedding service.
 
-Two other offline examples illustrate different decisions.
+For examples of cross-model selection and conservative activation, run:
 
 ```sh
 python examples/cross_model.py
@@ -94,14 +85,14 @@ The host supplies an executor that enforces the quote, maps the selected profile
 
 ## When does calibration pay back?
 
-In the invoice fixture, measuring **all three settings** costs 192 simulated micro-USD. High and medium have the same synthetic acceptance rate, so a fixed high reference costs `10 × N` micro-USD for N accepted invoices. Medium costs `192 + 4 × N` including setup. Both total 320 at **32 accepted invoices**. At 100, the totals are 1,000 and 592.
+![Synthetic cumulative cost comparison: break-even at 32 accepted invoices; at 100, high costs 1,000 and medium including setup costs 592 simulated micro-USD.](docs/assets/break-even.svg)
 
-![Synthetic equal-output projection. The 10 micro-USD reference and the 4 micro-USD alternative with 192 micro-USD setup break even at 32 accepted invoices.](docs/assets/break-even.svg)
+The fixture calibrates all three settings for 192 simulated micro-USD. At equal accepted output, high costs `10 × N`; medium costs `192 + 4 × N`. Break-even occurs at 32 accepted invoices; at 100, the simulated net reduction is 40.8%.
 
-The projection holds the fixture’s acceptance rates, workload mix and unit charges constant. It includes a single calibration and excludes infrastructure and future validation. Serving reports distinguish receipts from estimates of what an unexecuted reference would have cost. [Economics and evidence](PUBLICATION.md)
+The projection assumes one calibration and no change in acceptance rates, workload mix or unit charges. It excludes infrastructure and future validation. The serving report separates actual receipts from estimates of what the reference would have cost. [Economics and evidence](PUBLICATION.md).
 
 ## Quality and operational limits
 
-Small samples can support a recommendation while leaving substantial uncertainty about quality loss. Keep related tasks together, freeze the plan and evaluate on independent holdout clusters before enabling a conservative downgrade. An exploratory decision based on observed rates has a different meaning from an independently validated plan. The host owns credentials, history, tools, side effects, hard deadlines and billing reconciliation. [Qualification and validation](docs/qualification.md) · [Experimental selection](docs/experimental.md)
+A small sample can justify an exploratory recommendation without establishing how much quality you might lose. Before enabling a conservative downgrade, keep related tasks in the same cluster, freeze the plan and evaluate it on independent holdout clusters. Observed rates from exploratory calibration are not independent validation. The host owns credentials, history, tools, side effects, hard deadlines and billing reconciliation. [Qualification and validation](docs/qualification.md) · [Experimental selection](docs/experimental.md)
 
 [Compatibility and migration](COMPATIBILITY.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache 2.0 license](LICENSE)

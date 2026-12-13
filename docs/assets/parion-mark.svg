@@ -1,11 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72" role="img" aria-labelledby="title desc">
-  <title id="title">Parion mark</title>
-  <desc id="desc">Three nodes along a curve.</desc>
-  <g font-family="system-ui, -apple-system, sans-serif">
-    <rect x="0" y="0" width="72" height="72" rx="16" fill="#152D36" stroke="none"/>
-    <path d="M10 56 C21 54 24 42 30 35 S46 20 60 16" fill="none" stroke="#76DDC3" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
-    <circle cx="10" cy="56" r="5" fill="#152D36" stroke="#76DDC3" stroke-width="3"/>
-    <circle cx="30" cy="35" r="5" fill="#152D36" stroke="#76DDC3" stroke-width="3"/>
-    <circle cx="60" cy="16" r="5" fill="#152D36" stroke="#76DDC3" stroke-width="3"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80" role="img" aria-labelledby="title desc"><title id="title">Parion mark</title><desc id="desc">A geometric P formed by branching paths and three evidence points.</desc><g font-family="system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif"><rect x="0" y="0" width="80" height="80" rx="18" fill="#101B25" stroke="none"/><g transform="translate(7 7) scale(1)"><path d="M7 63 V30 C7 14 17 7 31 7 H61" fill="none" stroke="#70E2BD" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" /><path d="M19 43 C32 43 41 33 43 21 H61" fill="none" stroke="#70E2BD" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" /><circle cx="7" cy="63" r="4" fill="#70E2BD" stroke="none" stroke-width="2"/><circle cx="61" cy="7" r="4" fill="#70E2BD" stroke="none" stroke-width="2"/><circle cx="61" cy="21" r="4" fill="#70E2BD" stroke="none" stroke-width="2"/></g></g></svg>

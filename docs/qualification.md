@@ -10,13 +10,13 @@ Choose a reference your host can execute. Register only eligible alternatives. S
 | `report_only` | Inspect the proposed strategy and quality and economic evidence while serving the eligible reference. |
 | `exploratory` | Allow a calibration-qualified choice to serve without independent confirmation. With `confidence=0`, quality admission uses the observed paired loss. |
 
-If an eligible reference cannot satisfy a hard constraint, selection can abstain. Examine `optimizer.plan` for the proposed configuration and activation state. Independently conservative activation covers fixed configurations. The separate experimental policies require exploratory adoption even after holdout evaluation. A serving observation records operations and can signal drift. It does not become an independent validation cohort.
+If an eligible reference cannot satisfy a hard constraint, selection can abstain. Examine `optimizer.plan` for the proposed configuration and activation state. Independently conservative activation covers fixed configurations. The separate experimental policies require exploratory adoption even after holdout evaluation. Serving observations record operations and can signal drift, but they do not form an independent validation cohort.
 
 ## Form independent clusters
 
-Give each immutable case a stable ID. Put related prompts, retellings, turns from one conversation, or variants of one problem into the same `cluster_id`. Split by cluster *before* calibrating. A unique string on every row only describes independence when the underlying tasks really were sampled independently. Keep the workload mix, tools, prompt construction, history and validator consistent with the declared population.
+Give each immutable case a stable ID. Put related prompts, retellings, turns from one conversation, or variants of one problem into the same `cluster_id`. Split by cluster *before* calibrating. Assigning a unique string to every row does not make the underlying tasks independent. They must have been sampled independently. Keep the workload mix, tools, prompt construction, history and validator consistent with the declared population.
 
-For each case, compare the reference and candidate under the same validator. A loss means only the reference passed. A gain means only the candidate passed. Their counts explain why two equal acceptance totals can mask different failure sets. Missing pairs are unknown. Do not substitute an identical aggregate pass count for paired outcomes.
+For each case, compare the reference and candidate under the same validator. A loss means only the reference passed. A gain means only the candidate passed. Equal acceptance totals can conceal different failures. The loss and gain counts tell you how often this happens. Missing pairs remain unknown. Do not substitute an identical aggregate pass count for paired outcomes.
 
 At positive confidence, the optimizer takes the **largest paired loss within each family**. It bounds the probability that a family has any loss from above and the probability that every member gains from below, using one-sided exact binomial bounds with an error allowance split across both tails and the declared comparisons. Their difference bounds expected paired loss for an equally weighted independent family, assuming representative, independent and identically sampled families. Raw acceptance and observed paired loss still use submitted cases as their denominator. Unequally sized families can make those two summaries differ.
 
@@ -31,7 +31,7 @@ The default qualification scope is the declared workload mix. To require evidenc
 | 5 percentage points | 72 independent clusters | 99 independent clusters |
 | 10 percentage points | 36 independent clusters | 49 independent clusters |
 
-The calculation uses `ceil(log((1 − confidence)/(2 × comparisons)) / log(1 − margin))`. Discordant outcomes, missing pairs, workflow coverage and minimum gain can change qualification. A power analysis additionally requires an assumed alternative, a joint outcome model and a desired probability of passing. A zero tolerance has no finite zero-discordance threshold at positive confidence.
+The calculation uses `ceil(log((1 − confidence)/(2 × comparisons)) / log(1 − margin))`. Qualification also depends on discordant outcomes, missing pairs, workflow coverage and minimum gain. For a power analysis, you need an assumed alternative, a joint outcome model and a desired probability of passing. A zero tolerance has no finite zero-discordance threshold at positive confidence.
 
 ## Freeze before opening the holdout
 
@@ -46,4 +46,4 @@ The conservative example exercises the complete sequence, including reference re
 
 The fixed strategy must meet the minimum relative gain against the reference on the policy objective **and** amortized cost per accepted output. `min_relative_gain` defaults to 0.02. Cost, cost per acceptance, time to validation, cost under an observed p95 ceiling and comparable native reasoning-token measurements are available objectives. A hard per-request deadline requires a host clock.
 
-For costs that matter to your application but sit outside receipts, supply `setup_microusd` and `extra_per_submission_microusd`. Set `expected_submissions` to a realistic positive volume to amortize setup. Incurred calibration and outstanding exposure affect admission. Zero acceptances, unknown prices or incomplete evidence can leave the reference as the only eligible strategy. [Economic examples and denominators](../PUBLICATION.md)
+Use `setup_microusd` and `extra_per_submission_microusd` to account for application costs that do not appear in receipts. Set `expected_submissions` to a realistic positive volume to amortize setup. Incurred calibration and outstanding exposure affect admission. Zero acceptances, unknown prices or incomplete evidence can leave the reference as the only eligible strategy. [Economic examples and denominators](../PUBLICATION.md)

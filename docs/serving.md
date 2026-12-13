@@ -1,16 +1,16 @@
 # Serving with a shared budget
 
-Selection is local. The host owns the transport and must enforce the request’s bounds, including all billable components. Catalog prices are integer micro-USD per **million tokens**. Request ceilings, ledger balances and receipts are integer micro-USD for the **whole attempt**. Durations are milliseconds.
+Parion selects configurations locally. Your host handles transport and must enforce the request's bounds for every billable component. Catalog prices are integer micro-USD per **million tokens**. Request ceilings, ledger balances and receipts are integer micro-USD for the **whole attempt**. Durations are milliseconds.
 
 ## Before a provider call
 
 Use a single `SessionBudgetLedger` database on a supported local filesystem for workers sharing a purse. The ledger uses SQLite WAL with a bounded busy timeout. SQLite WAL requires same-host shared memory and filesystem locking. Use a host-managed accounting service when coordinating multiple machines. Give each purse a stable session ID and ceiling and each attempt a unique, durable ID.
 
-`serve_budgeted` selects within the request constraints, reserves the full calculated bound and claims the attempt before calling `execute(decision, request, attempt_id)`. A duplicate attempt ID prevents a second provider handoff. A process timeout can leave uncertainty about whether the provider received the request. Check the journal and reconcile before starting another attempt. By default, the helper covers one fixed call. For a separately qualified composite path, supply `whole_path_bound(decision, request)` covering both attempts, context reconstruction and fees. Explicitly attest `side_effecting=False` for a safe path, or provide both `repeat_authorized=True` and `idempotency_guaranteed=True`. The host executes the evaluated policy, uses unique provider sub-attempt keys and returns one authoritative total receipt for the shared reservation. [Complete offline host example](../examples/optimizer_host.py)
+`serve_budgeted` selects within the request constraints, reserves the full calculated bound and claims the attempt before calling `execute(decision, request, attempt_id)`. The helper blocks a second provider handoff with the same attempt ID. If a process times out, you may not know whether the provider received the request. Check the journal and reconcile before starting another attempt. By default, the helper covers one fixed call. For a separately qualified composite path, supply `whole_path_bound(decision, request)` covering both attempts, context reconstruction and fees. Explicitly attest `side_effecting=False` for a safe path, or provide both `repeat_authorized=True` and `idempotency_guaranteed=True`. The host executes the evaluated policy, uses unique provider sub-attempt keys and returns one authoritative total receipt for the shared reservation. [Complete offline host example](../examples/optimizer_host.py)
 
 ## Receipts and reconciliation
 
-The executor returns a `ServingReceipt` with the result, billable charge or `None`, and the actual served configuration identity when verified. Disable opaque automatic retries. Compute token counts, set output caps, ensure the tariff covers the transport, and enforce any deadline in the host. A selected request envelope and an observed p95 cannot interrupt a remote request.
+The executor returns a `ServingReceipt` with the result, billable charge or `None`, and the actual served configuration identity when verified. Disable opaque automatic retries. Compute token counts, set output caps, ensure the tariff covers the transport, and enforce any deadline in the host. Neither the request envelope nor an observed p95 can stop a remote request. The host must enforce the deadline.
 
 - A known actual charge settles against the reservation. Repeating the same receipt is idempotent.
 - Unknown usage, transport failure or cancellation after dispatch retains exposure. Inspect `ledger.unresolved_turns(session_id)` and use the attempt ID to find the authoritative provider receipt.
@@ -21,6 +21,6 @@ Use `optimizer.observe` to record one validated end-to-end request, including fa
 
 ## Replay and side effects
 
-Calibrate only isolated, read-only or explicitly replay-safe workloads. Execute callbacks must honor their finite bound, and keep case IDs, revision fingerprints, seed and ledger stable across a restart. The calibration journal preserves committed dispatch order and available provider telemetry. Optional cache, response-reuse and effective-reasoning fields can remain unknown. Prompt-cache hits and reused responses have different meanings when comparing elapsed time.
+Calibrate only isolated, read-only or explicitly replay-safe workloads. Execute callbacks must honor their finite bound, and keep case IDs, revision fingerprints, seed and ledger stable across a restart. The calibration journal preserves committed dispatch order and available provider telemetry. Optional cache, response-reuse and effective-reasoning fields can remain unknown. When comparing elapsed time, distinguish prompt-cache hits from reused responses.
 
-Recovery requires a failed validation, eligible target, enough time and budget and an authorized safe repeat. A tool call can change state even if the model response or receipt is lost. The host must explicitly authorize the repeat of a side-effecting action and guarantee idempotency before such a recovery.
+Recover only after a failed validation, with an eligible target, enough time and budget, and authorization to repeat the operation safely. A tool call can change state even if the model response or receipt is lost. The host must explicitly authorize the repeat of a side-effecting action and guarantee idempotency before such a recovery.
