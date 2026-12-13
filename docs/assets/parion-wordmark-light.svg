@@ -1,11 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 286 81" width="286" height="81" role="img" aria-labelledby="title desc">
-  <title id="title">parion</title>
-  <desc id="desc">Rising curve with three circular observations next to the lowercase parion wordmark.</desc>
-  <g font-family="system-ui, -apple-system, sans-serif">
-    <path d="M10 56 C21 54 24 42 30 35 S46 20 60 16" fill="none" stroke="#08675D" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
-    <circle cx="10" cy="56" r="5" fill="#FAFCFA" stroke="#08675D" stroke-width="3"/>
-    <circle cx="30" cy="35" r="5" fill="#FAFCFA" stroke="#08675D" stroke-width="3"/>
-    <circle cx="60" cy="16" r="5" fill="#FAFCFA" stroke="#08675D" stroke-width="3"/>
-    <text x="79" y="62" font-size="63" font-weight="600" letter-spacing="-3.5" fill="#152D36">parion</text>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="310" height="80" viewBox="0 0 310 80" role="img" aria-labelledby="title desc"><title id="title">Parion</title><desc id="desc">Geometric Parion mark and lowercase wordmark.</desc><g font-family="system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif"><g transform="translate(4 6) scale(0.95)"><path d="M7 63 V30 C7 14 17 7 31 7 H61" fill="none" stroke="#087A62" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" /><path d="M19 43 C32 43 41 33 43 21 H61" fill="none" stroke="#087A62" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" /><circle cx="7" cy="63" r="4" fill="#087A62" stroke="none" stroke-width="2"/><circle cx="61" cy="7" r="4" fill="#087A62" stroke="none" stroke-width="2"/><circle cx="61" cy="21" r="4" fill="#087A62" stroke="none" stroke-width="2"/></g><text x="84" y="59" fill="#101B25" font-size="57" font-weight="650" text-anchor="start">parion</text></g></svg>

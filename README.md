@@ -1,45 +1,36 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/parion-wordmark-dark.svg">
-  <img alt="Parion" src="docs/assets/parion-wordmark-light.svg" width="286">
-</picture>
+![Parion — Intelligence, without excess. The right model. The right effort.](docs/assets/hero.svg)
 
-# Intelligence, without excess.
+# Parion
 
-**Evidence-driven model and reasoning-effort optimization.**
+**Evidence-driven model and reasoning-effort optimization for AI applications.**
 
-Spend less on AI inference. Stop guessing which model and reasoning effort to use.
+Stop guessing which model and thinking budget to use. Parion is a local-first Python SDK that compares supported inference configurations against your application's existing reference, validator and budget — then recommends the simplest economical plan that meets the applicable quality requirements.
 
-Parion is a local-first Python SDK that compares configurations against the one your users already rely on. Bring representative tasks, a validator and a budget. The result can be a smaller model, the same model with less reasoning, or a reason to keep the reference.
+**Python 3.11–3.14 target · Zero mandatory runtime dependencies · Apache 2.0**
 
-CPython 3.11–3.14 target · Zero mandatory runtime dependencies · Apache 2.0
+[Quickstart](#five-minute-offline-quickstart) · [Integration](#integrate-a-serving-request) · [Capabilities](#capabilities) · [Evidence and economics](PUBLICATION.md)
 
-## What a cheaper accepted result looks like
+## See the optimization in action
 
-In the **offline synthetic quickstart**, high and medium effort each extract all 12 invoice IDs. Medium costs 4 simulated micro-USD per accepted invoice against 10 for high. Low is cheaper still, but misses four invoices and exceeds the three-percentage-point quality allowance.
+![Synthetic example: 60% lower simulated serving cost with medium effort, 12/12 accepted for both medium and high; low accepts only 8/12.](docs/assets/synthetic-results.svg)
 
-![Synthetic invoice calibration. High accepts 12 of 12 at 10 micro-USD per acceptance, medium accepts 12 of 12 at 4, and low accepts 8 of 12 at 3.](docs/assets/synthetic-results.svg)
+In the reproducible offline invoice fixture, medium effort costs 4 simulated micro-USD per accepted invoice versus 10 for high. Both accept all 12 invoices. Low is cheaper, but misses four and exceeds the three-percentage-point quality allowance.
 
-The fixture supplies every response and charge. These figures illustrate the selection rule, exclude setup and provide no estimate of live-model performance. [Fixture and arithmetic](PUBLICATION.md)
+**These are deterministic synthetic responses and charges, not a live-model benchmark or a promise of production savings.** The comparison excludes calibration. [Fixture and arithmetic](PUBLICATION.md).
 
-## Why evaluate both model and effort?
+## Optimize the configuration, not just the model
 
-An application often uses one expensive configuration across every request. A model change can affect the output contract, and a native reasoning setting can change the cost or time to a validated answer. Parion compares the combinations your host can execute against the same application validator.
+![Conceptual quality–cost comparison: a lower-cost candidate and an expensive reference both above the application quality threshold.](docs/assets/inference-frontier.svg)
 
-![Illustrative model-by-effort matrix showing supported combinations, a candidate and a reference.](docs/assets/configuration-space.svg)
+A smaller model might suffice. The same model with less reasoning might suffice. Or your original configuration may remain the best choice. Parion evaluates the alternatives rather than assuming that cost, model size or native thinking effort determines quality.
 
-The columns illustrate one possible catalog. Register provider-supported combinations and measure them on your workload. A shared effort label carries no cross-provider quality ranking. [Cost and quality diagram](docs/assets/inference-frontier.svg) · [Configuration identity](COMPATIBILITY.md)
+[Explore the model × reasoning-effort configuration space](docs/assets/configuration-space.svg). Settings are provider-native; shared labels do not imply equivalent capabilities.
 
 ## How it works
 
-![Start with a reference, candidates, validator and budget. Calibrate, choose a qualified fixed setting or retain the reference, validate a frozen plan, then serve and monitor. Paid revalidation requires authorization.](docs/assets/optimization-flow.svg)
+![Five-stage pipeline: define workload, calibrate, choose a fixed configuration or retain the reference, validate the frozen plan, serve and observe.](docs/assets/optimization-flow.svg)
 
-| Typical heuristic router | Parion |
-| --- | --- |
-| Starts with a rule for choosing a model per request | First tests whether one fixed model and effort meets the workload target |
-| Uses a predefined signal to make routing decisions | Compares candidate outcomes under the application's validator |
-| Estimates the cost of a request | Accounts for setup and serving at equal accepted output |
-
-With insufficient evidence Parion can retain an eligible reference. If the reference also violates a hard request constraint, selection raises `PolicyUnsatisfied`.
+The supported default is a calibrated fixed configuration, not a requirement to route every prompt. Workflow overrides, KNN and adaptive recovery are experimental and require explicit opt-in. With insufficient evidence, Parion can retain an eligible reference; if no configuration satisfies hard request constraints, selection raises `PolicyUnsatisfied`.
 
 ## Five-minute offline quickstart
 
@@ -94,11 +85,11 @@ The host supplies an executor that enforces the quote, maps the selected profile
 
 ## When does calibration pay back?
 
-In the invoice fixture, measuring **all three settings** costs 192 simulated micro-USD. High and medium have the same synthetic acceptance rate, so a fixed high reference costs `10 × N` micro-USD for N accepted invoices. Medium costs `192 + 4 × N` including setup. Both total 320 at **32 accepted invoices**. At 100, the totals are 1,000 and 592.
+![Synthetic cumulative cost comparison: break-even at 32 accepted invoices; at 100, high costs 1,000 and medium including setup costs 592 simulated micro-USD.](docs/assets/break-even.svg)
 
-![Synthetic equal-output projection. The 10 micro-USD reference and the 4 micro-USD alternative with 192 micro-USD setup break even at 32 accepted invoices.](docs/assets/break-even.svg)
+The fixture calibrates all three settings for 192 simulated micro-USD. At equal accepted output, high costs `10 × N`; medium costs `192 + 4 × N`. Break-even occurs at 32 accepted invoices; at 100, the simulated net reduction is 40.8%.
 
-The projection holds the fixture’s acceptance rates, workload mix and unit charges constant. It includes a single calibration and excludes infrastructure and future validation. Serving reports distinguish receipts from estimates of what an unexecuted reference would have cost. [Economics and evidence](PUBLICATION.md)
+These projections assume constant acceptance rates, workload mix and unit charges, one calibration, and exclude infrastructure and future validation. Serving reports distinguish receipts from estimated counterfactual reference costs. [Economics and evidence](PUBLICATION.md).
 
 ## Quality and operational limits
 
