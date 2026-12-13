@@ -4,9 +4,9 @@
 
 **Evidence-driven model and reasoning-effort optimization for AI applications.**
 
-Stop guessing which model and thinking budget to use. Parion is a local-first Python SDK that compares supported inference configurations against your application's existing reference, validator and budget — then recommends the simplest economical plan that meets the applicable quality requirements.
+If you use the same expensive model and reasoning setting for every request, it can be hard to tell how much inference you actually need. Parion is a local-first Python SDK that compares alternatives against your current configuration. Give it a validator and a budget, and it recommends the simplest economical plan that meets your quality requirements.
 
-**Python 3.11–3.14 target · Zero mandatory runtime dependencies · Apache 2.0**
+Python 3.11 to 3.14 target · Zero mandatory runtime dependencies · Apache 2.0
 
 [Quickstart](#five-minute-offline-quickstart) · [Integration](#integrate-a-serving-request) · [Capabilities](#capabilities) · [Evidence and economics](PUBLICATION.md)
 
@@ -16,13 +16,13 @@ Stop guessing which model and thinking budget to use. Parion is a local-first Py
 
 In the reproducible offline invoice fixture, medium effort costs 4 simulated micro-USD per accepted invoice versus 10 for high. Both accept all 12 invoices. Low is cheaper, but misses four and exceeds the three-percentage-point quality allowance.
 
-**These are deterministic synthetic responses and charges, not a live-model benchmark or a promise of production savings.** The comparison excludes calibration. [Fixture and arithmetic](PUBLICATION.md).
+The fixture supplies deterministic synthetic responses and simulated charges. It excludes calibration costs and does not measure or predict live-model savings. [Fixture and arithmetic](PUBLICATION.md).
 
-## Optimize the configuration, not just the model
+## Compare models and reasoning settings
 
 ![Conceptual quality–cost comparison: a lower-cost candidate and an expensive reference both above the application quality threshold.](docs/assets/inference-frontier.svg)
 
-A smaller model might suffice. The same model with less reasoning might suffice. Or your original configuration may remain the best choice. Parion evaluates the alternatives rather than assuming that cost, model size or native thinking effort determines quality.
+Depending on the workload, you might be able to use a smaller model or reduce the reasoning effort of your current model. Sometimes the original configuration is still the best choice. Parion tests these alternatives because price, model size and native thinking effort alone cannot establish quality.
 
 [Explore the model × reasoning-effort configuration space](docs/assets/configuration-space.svg). Settings are provider-native; shared labels do not imply equivalent capabilities.
 
@@ -30,20 +30,20 @@ A smaller model might suffice. The same model with less reasoning might suffice.
 
 ![Five-stage pipeline: define workload, calibrate, choose a fixed configuration or retain the reference, validate the frozen plan, serve and observe.](docs/assets/optimization-flow.svg)
 
-The supported default is a calibrated fixed configuration, not a requirement to route every prompt. Workflow overrides, KNN and adaptive recovery are experimental and require explicit opt-in. With insufficient evidence, Parion can retain an eligible reference; if no configuration satisfies hard request constraints, selection raises `PolicyUnsatisfied`.
+By default, Parion calibrates a fixed configuration for your workload. Workflow overrides, KNN and adaptive recovery require explicit experimental opt-in. If the evidence is insufficient, Parion can keep an eligible reference. If no configuration meets the hard request constraints, selection raises `PolicyUnsatisfied`.
 
 ## Five-minute offline quickstart
 
-From the source tree, with Python 3.11 or later, install into your environment and run the synthetic invoice calibration.
+With Python 3.11 or later, install Parion from the source tree and run the synthetic invoice example:
 
 ```sh
 python -m pip install .
 python examples/optimizer_quickstart.py
 ```
 
-The example quotes a 360 micro-USD ceiling, simulates 36 evaluations, saves the resulting plan, loads it in a fresh optimizer, grades one serving request and projects costs for 100 submissions. It explicitly enables **exploratory** activation so you can exercise the lifecycle on 12 cases. No credentials, model endpoint or embedding service are needed.
+The example quotes a ceiling of 360 micro-USD and simulates 36 evaluations across 12 cases. It saves the plan and loads it into a fresh optimizer, then grades one serving request and projects costs for 100 submissions. It explicitly enables exploratory activation because this is a small fixture. You don't need credentials, a model endpoint or an embedding service.
 
-Two other offline examples illustrate different decisions.
+For examples of cross-model selection and conservative activation, run:
 
 ```sh
 python examples/cross_model.py
@@ -89,10 +89,10 @@ The host supplies an executor that enforces the quote, maps the selected profile
 
 The fixture calibrates all three settings for 192 simulated micro-USD. At equal accepted output, high costs `10 × N`; medium costs `192 + 4 × N`. Break-even occurs at 32 accepted invoices; at 100, the simulated net reduction is 40.8%.
 
-These projections assume constant acceptance rates, workload mix and unit charges, one calibration, and exclude infrastructure and future validation. Serving reports distinguish receipts from estimated counterfactual reference costs. [Economics and evidence](PUBLICATION.md).
+The projection assumes one calibration and no change in acceptance rates, workload mix or unit charges. It excludes infrastructure and future validation. The serving report separates actual receipts from estimates of what the reference would have cost. [Economics and evidence](PUBLICATION.md).
 
 ## Quality and operational limits
 
-Small samples can support a recommendation while leaving substantial uncertainty about quality loss. Keep related tasks together, freeze the plan and evaluate on independent holdout clusters before enabling a conservative downgrade. An exploratory decision based on observed rates has a different meaning from an independently validated plan. The host owns credentials, history, tools, side effects, hard deadlines and billing reconciliation. [Qualification and validation](docs/qualification.md) · [Experimental selection](docs/experimental.md)
+A small sample can justify an exploratory recommendation without establishing how much quality you might lose. Before enabling a conservative downgrade, keep related tasks in the same cluster, freeze the plan and evaluate it on independent holdout clusters. Observed rates from exploratory calibration are not independent validation. The host owns credentials, history, tools, side effects, hard deadlines and billing reconciliation. [Qualification and validation](docs/qualification.md) · [Experimental selection](docs/experimental.md)
 
 [Compatibility and migration](COMPATIBILITY.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache 2.0 license](LICENSE)
