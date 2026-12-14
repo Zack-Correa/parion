@@ -96,6 +96,10 @@ The host supplies an executor that enforces the quote, maps the selected profile
 
 ## When does calibration pay back?
 
+For single-turn maintenance, applications can also authorize a pretrained utility policy
+and execute its choice immediately through the Responses adapter. The policy accepts host
+prices, quality risk tolerances and a value of time. [Consumer quickstart](docs/CONSUMER_QUICKSTART.md)
+
 ![Synthetic cumulative cost comparison: break-even at 32 accepted invoices; at 100, high costs 1,000 and medium including setup costs 592 simulated micro-USD.](docs/assets/break-even.svg)
 
 The fixture calibrates all three settings for 192 simulated micro-USD. At equal accepted output, high costs `10 × N`; medium costs `192 + 4 × N`. Break-even occurs at 32 accepted invoices; at 100, the simulated net reduction is 40.8%.

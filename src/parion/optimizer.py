@@ -173,8 +173,13 @@ class InferenceOptimizer:
 
     @property
     def plan(self):
-        return dict(deepcopy(self._fit), validation=deepcopy(self._validation),
-                    adoption_mode=self.policy.adoption_mode, activated=self._downgrade_allowed())
+        result = dict(deepcopy(self._fit), validation=deepcopy(self._validation),
+                      adoption_mode=self.policy.adoption_mode, activated=self._downgrade_allowed())
+        if self.pretrained is not None:
+            result["pretrained"] = dict(contract=asdict(self.pretrained), qualification="empirical_transfer",
+                                        resource_sha256=_UTILITY_DIGEST,
+                                        matched_profiles=sorted(self._utility_profiles))
+        return result
 
     def freeze_plan(self, holdout_cases):
         """Register case and family membership and predictions before inspecting holdout outcomes."""

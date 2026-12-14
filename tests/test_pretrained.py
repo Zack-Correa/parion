@@ -44,6 +44,8 @@ class UtilityTests(unittest.IsolatedAsyncioTestCase):
         select = lambda opt, req, **kw: opt.select(req, maintenance_language="JavaScript",**kw).profile.id
         opt = app(pretrained=self.prefs)
         self.assertEqual(select(opt,self.request),"medium")
+        explicit = replace(self.request, prompt=self.request.prompt+"\nReturn the corrected JavaScript function.")
+        self.assertEqual(opt.select(explicit).profile.id,"medium")
         self.assertEqual(select(app(),self.request),"high")
         self.assertEqual(select(app(pretrained=self.prefs,use_bundled_evidence=False),self.request),"high")
         self.assertEqual(select(app(pretrained=UtilityPreferences()),self.request),"high")

@@ -72,6 +72,18 @@ def _cohort(kind, request, language):
         key = _KINDS.get(kind)
     if not key:
         return None
+    if language is None and key == "repair":
+        # A declared deliverable is available before inference. Ignore mentions inside
+        # specifications and source code, which can name unrelated languages.
+        instruction = request.prompt.rstrip().rsplit("\n", 1)[-1].lower()
+        for marker, name in (("only the complete corrected javascript defining", "JavaScript"),
+                             ("only the complete corrected python 3 module", "Python"),
+                             ("only the complete corrected one read-only sqlite select", "SQLite"),
+                             ("only the complete corrected one xpath 1.0 expression", "XPath"),
+                             ("the corrected javascript function.", "JavaScript")):
+            if instruction.startswith("return " + marker):
+                language = name
+                break
     return key if language is None else key + "/" + language
 
 
