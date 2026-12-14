@@ -5,3 +5,4 @@ recursive-include docs *.md *.svg
 recursive-include examples *.py
 recursive-include tests *.py
 global-exclude *.py[cod] .DS_Store
+exclude src/parion/data/local-report-v1.json src/parion/data/local-report-v1.sha256

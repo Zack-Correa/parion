@@ -20,7 +20,7 @@ Calibrating all three configurations costs 120 + 48 + 24 = 192 micro-USD, with z
 
 ![Cumulative simulated charge in micro-USD. High costs 10 times accepted tasks. Medium costs 192 plus 4 times accepted tasks. Both cost 320 at 32 accepted tasks.](docs/assets/break-even.svg)
 
-The example projects one calibration and fixed workload mix, acceptance rates and charges. It excludes future evaluation, integration and infrastructure. When using imported evidence, account separately for any original collection costs. To include additional setup costs in an analysis, add them to the intercept of the applicable plan.
+The example projects one calibration and fixed workload mix, acceptance rates and charges. It excludes future evaluation, integration and infrastructure. The developer bears the cost of acquiring and validating centrally bundled evidence. Charge an application's own optional calibration or qualification to that application's setup. Include selected inference, metered failures and any measured recovery once in serving costs. Track local CPU overhead separately unless the host supplies a price.
 
 ## Cost and quality as separate constraints
 

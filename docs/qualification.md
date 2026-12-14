@@ -8,6 +8,7 @@ Choose a reference your host can execute. Register only eligible alternatives. S
 | --- | --- |
 | `conservative` (default) | Keep the eligible reference until the frozen downgrade qualifies on an independent holdout. |
 | `report_only` | Inspect the proposed strategy and quality and economic evidence while serving the eligible reference. |
+| `best_effort` | On explicit opt-in, a compatible historical prior can serve on cold start. Local calibration takes precedence and follows conservative admission. |
 | `exploratory` | Allow a calibration-qualified choice to serve without independent confirmation. With `confidence=0`, quality admission uses the observed paired loss. |
 
 If an eligible reference cannot satisfy a hard constraint, selection can abstain. Examine `optimizer.plan` for the proposed configuration and activation state. Independently conservative activation covers fixed configurations. The separate experimental policies require exploratory adoption even after holdout evaluation. Serving observations record operations and can signal drift, but they do not form an independent validation cohort.

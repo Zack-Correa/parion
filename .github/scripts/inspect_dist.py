@@ -25,6 +25,8 @@ def verify_metadata(data):
     assert metadata["Requires-Python"] == project["requires-python"]
 
 def verify_payload(entries, expected, generated):
+    private_resources = {"local-report-v1.json", "local-report-v1.sha256"}
+    assert all(Path(name).name not in private_resources for name in entries), "Local report in distribution"
     assert set(entries) == set(expected) | set(generated), (
         "Distribution manifest mismatch", sorted(set(entries) ^ (set(expected) | set(generated))))
     for member, source in expected.items():
