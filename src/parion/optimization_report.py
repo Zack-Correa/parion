@@ -357,6 +357,14 @@ def format_report(report):
                 price = _show(cell["estimated_microusd_per_accept"])
                 lines.append(f"  {arm}: {cell['accepted']} accepted, p95 {cell['p95_ms']} ms, "
                              f"estimated {price} micro-USD per acceptance at host rates.")
+        if "maintenance" in history:
+            comparison = history["maintenance"]
+            lines.append(f"Maintenance calibration comparison against fixed High: {comparison['reason']}.")
+            for name, row in comparison["comparisons"].items():
+                cost = _show(row["reconstructed_per_accept_microusd"])
+                lines.append(f"  {name}: {row['accepted']}/{row['submitted']} accepted, "
+                             f"{row['losses']} lost and {row['gains']} gained vs High, "
+                             f"{cost} micro-USD per acceptance at host rates.")
         supplement = history["local_report"]
         lines.append(f"Local reference report: {supplement['status']}.")
         if supplement["status"] == "available":

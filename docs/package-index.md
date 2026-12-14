@@ -6,6 +6,10 @@ Parion is a local-first Python SDK for model and reasoning-effort optimization. 
 
 Your host initiates calibration or imports compatible evidence. Parion compares cost and quality and can recommend a cheaper fixed configuration or keep the reference. In conservative mode, a downgrade requires independent holdout validation.
 
+The standard package includes offline maintenance comparisons against a premium High
+reference. The host can use its own tariffs and existing quality policy to prepare
+a scoped local calibration pair. [Bundled maintenance evidence](https://github.com/Zack-Correa/parion/blob/main/docs/maintenance-evidence.md)
+
 ## Installation
 
 ```sh

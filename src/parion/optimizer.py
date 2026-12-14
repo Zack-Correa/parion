@@ -104,7 +104,14 @@ class InferenceOptimizer:
     @property
     def bundled_evidence(self):
         """Historical measurements and a candidate to investigate under this scope."""
-        return deepcopy(self._bundled_evidence)
+        diagnostic = deepcopy(self._bundled_evidence)
+        guidance = self.calibration_comparison()
+        if "population" in guidance:
+            diagnostic["calibration_study"] = {
+                key: guidance[key] for key in ("population", "requested_model", "identity_level", "role",
+                                                "reason", "primary_baseline", "execution_authorized")
+            }
+        return diagnostic
 
     @property
     def policy(self):
@@ -229,14 +236,37 @@ class InferenceOptimizer:
         self._study.check_calibration(cases)
         return cases
 
-    async def quote(self, workloads, *, ledger, session_id, upper_bound):
+    def calibration_comparison(self, *, cache_write_prices=None, population=None):
+        """Compare host-priced fixed efforts and nominate a pair for optional local calibration."""
+        from .maintenance import calibration_comparison
+        return calibration_comparison(self, cache_write_prices=cache_write_prices, population=population)
+
+    def prepare_calibration(self, *, cache_write_prices=None):
+        """Create a fresh two-profile calibration optimizer from a supported development comparison.
+
+        The host explicitly requests this smaller catalog before collecting any local evidence.
+        All calibration, budget, holdout and serving operations retain their ordinary contracts.
+        Return None when the evidence supplies no pair.
+        """
+        pair = self.calibration_comparison(cache_write_prices=cache_write_prices)["calibration_pair"]
+        if pair is None:
+            return None
+        return type(self)(reference=self.reference, candidates=[self._profiles[pair[1]]],
+                          policy=self.policy, rubric=self.rubric, workload_scope=self.workload_scope,
+                          workload_kind=self.workload_kind, use_bundled_evidence=self._use_bundled_evidence)
+
+    async def quote(self, workloads, *, ledger, session_id, upper_bound, cache_write_prices=None):
         """Estimate unexecuted maximum exposure without authorizing inference."""
         from .optimization_calibration import quote_calibration
         cases = self._batch(workloads)
-        return await quote_calibration(cases, self.catalog.models,
+        quote = await quote_calibration(cases, self.catalog.models,
                                        known=self._known({c.case_id for c in cases}), ledger=ledger,
                                        session_id=session_id, rubric=self._namespace, configuration_scopes=self._identities,
                                        pricing_scopes=self._tariffs, upper_bound=upper_bound)
+        guidance = self.calibration_comparison(cache_write_prices=cache_write_prices)
+        if "population" in guidance:
+            return replace(quote, historical_comparison=guidance)
+        return quote
 
     async def calibrate(self, workloads, *, execute, validate, upper_bound, ledger,
                         session_id, budget_microusd, order_seed=0):
@@ -419,7 +449,7 @@ class InferenceOptimizer:
             self._study.invalidate("served_identity_changed")
         return obs
 
-    def report(self, *, projection_submissions=0, text=False, include_history=False):
+    def report(self, *, projection_submissions=0, text=False, include_history=False, cache_write_prices=None):
         """Optionally include offline reference studies alongside application measurements."""
         if type(include_history) is not bool:
             raise ValueError("include_history must be boolean")
@@ -473,7 +503,10 @@ class InferenceOptimizer:
                       **economics_report)
         if include_history:
             report["history"] = history_report(
-                self.bundled_evidence, self.reference, self.catalog, self._recovery_paths)
+                deepcopy(self._bundled_evidence), self.reference, self.catalog, self._recovery_paths)
+            maintenance = self.calibration_comparison(cache_write_prices=cache_write_prices)
+            if maintenance["reason"] not in {"workload_not_declared", "opt_out"}:
+                report["history"]["maintenance"] = maintenance
         return format_report(report) if text else report
 
     def export_evidence(self):

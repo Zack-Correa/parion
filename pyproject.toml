@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "parion"
-version = "0.2.0rc2"
+version = "0.2.0rc3"
 description = "Host-driven inference optimization with calibration, validation and bounded recovery"
 readme = "docs/package-index.md"
 requires-python = ">=3.11"
@@ -44,4 +44,4 @@ where = ["src"]
 include = ["parion"]
 
 [tool.setuptools.package-data]
-parion = ["data/base-evidence-v1.json", "data/knowledge-v2.json", "data/observations-v2.json.gz"]
+parion = ["data/base-evidence-v1.json", "data/knowledge-v2.json", "data/observations-v2.json.gz", "data/maintenance-v1.json.gz"]

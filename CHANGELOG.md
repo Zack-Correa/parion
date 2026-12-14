@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0rc3
+
+- Bundled paired maintenance evidence and added host-priced calibration planning for
+  scoped repairs and regression fixtures. The ordinary quote retains its full catalog.
+  An explicit planning call can prepare a two-profile local calibration.
+- Added representative, stress and complete-triple tariff scenarios. The resource
+  preserves missing usage and observed functional regressions. Serving admission
+  and the registered selectors retain their existing contracts.
+
 ## 0.2.0rc2
 
 - Added an optional historical section to structured and text optimizer reports.

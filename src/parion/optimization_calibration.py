@@ -7,7 +7,7 @@ import inspect
 import json
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping
-from dataclasses import astuple, dataclass, replace
+from dataclasses import astuple, dataclass, field, replace
 from types import MappingProxyType
 
 from .budget import BudgetBalance, SessionBudgetLedger, TurnConflict, _ledger_call
@@ -79,6 +79,7 @@ class CalibrationQuote:
     max_exposure_microusd: int | None
     available_microusd: int | None
     unsafe_pairs: int = 0
+    historical_comparison: dict | None = field(default=None, compare=False, hash=False, repr=False)
 
 
 def _turn_id(session_id, rubric, case, profile_identity, configuration_scope) -> str:
