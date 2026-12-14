@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- Adds an opt-in pretrained maintenance policy for the supported model, efforts and workload. The Responses adapter executes its choice under a budget reservation.
+- Adds bundled evidence inspection, host-priced maintenance comparisons and optional scoped calibration. Existing applications can continue using conservative local qualification.
+- Packages the verified RC4 runtime and evidence resources as version 0.2.0. The review guide records the grouped replay, comparators, individual quality losses and transfer limits. [Release review](docs/release-review.md)
+
 ## 0.2.0rc4
 
 Opt in to a bundled maintenance utility policy with host pricing, paired quality limits

@@ -4,13 +4,23 @@
 
 **Evidence-driven model and reasoning-effort optimization for AI applications.**
 
-If you use the same expensive model and reasoning setting for every request, it can be hard to tell how much inference you actually need. Parion is a local-first Python SDK that compares alternatives against your current configuration. Your application starts calibration with a validator and a budget. Parion can recommend a cheaper configuration; conservative adoption requires independent validation before serving it.
+Parion compares inference configurations against the premium setting your application normally uses. You supply available profiles, prices and a budget. The SDK selects locally. Your executor runs the selected configuration.
 
 Python 3.11 to 3.14 target · Zero mandatory runtime dependencies · Apache 2.0
 
-[Quickstart](#five-minute-offline-quickstart) · [Integration](#integrate-a-serving-request) · [Capabilities](#capabilities) · [Evidence and economics](PUBLICATION.md)
+[Pretrained quickstart](docs/CONSUMER_QUICKSTART.md) · [Offline calibration example](#five-minute-offline-quickstart) · [Release review and benchmark](docs/release-review.md) · [Integration](#integrate-a-serving-request)
 
-## See the optimization in action
+## What works before calibration?
+
+| Path | What Parion can execute |
+| --- | --- |
+| Pretrained maintenance engine, explicit opt-in | For compatible single-turn implementation repairs and regression fixtures, select High, Medium or Low on the requested OpenAI model `gpt-5.6-luna` with a 1,600-token output limit. The bundled evidence covers Python, JavaScript, SQLite and XPath. `UtilityPreferences` supplies the risk and cost–latency contract. `serve_maintenance_response` sends the chosen effort to the host's Responses client. |
+| General SDK, conservative default | Start with the eligible reference. Use your own paired evidence, rubric and independent validation to qualify another model or reasoning configuration. The SDK also supports budgeted execution, session affinity and reporting. |
+| Other optional paths | A separate historical best-effort prior covers a scoped Python patch workflow. Workload-specific KNN, hybrid estimation and adaptive recovery have their own experimental adoption rules. |
+
+The maintenance engine can choose a faster, slightly more expensive effort when its estimated benefit fits the host's preferences and premium limit. Hard request and session budgets still apply. With an unsupported workload or insufficient evidence, the optimizer can preserve the eligible reference. The packaged policy identifies the requested model by name. Transfer to a particular backend revision is uncertain. [Decision rule and evidence](docs/release-review.md) · [Best-effort prior](docs/bundled-evidence.md)
+
+## Synthetic calibration example
 
 ![Synthetic example: 60% lower simulated serving cost with medium effort, 12/12 accepted for both medium and high; low accepts only 8/12.](docs/assets/synthetic-results.svg)
 
@@ -34,7 +44,7 @@ Depending on the workload, you might be able to use a smaller model or reduce th
 
 [Explore the model × reasoning-effort configuration space](docs/assets/configuration-space.svg). Settings are provider-native; shared labels do not imply equivalent capabilities.
 
-## How it works
+## How local calibration works
 
 ![Five-stage pipeline: define workload, calibrate, choose a fixed configuration or retain the reference, validate the frozen plan, serve and observe.](docs/assets/optimization-flow.svg)
 
@@ -95,10 +105,6 @@ The host supplies an executor that enforces the quote, maps the selected profile
 | Workflow overrides, KNN, hybrid estimation and adaptive recovery policies | Experimental, explicit opt-in |
 
 ## When does calibration pay back?
-
-For single-turn maintenance, applications can also authorize a pretrained utility policy
-and execute its choice immediately through the Responses adapter. The policy accepts host
-prices, quality risk tolerances and a value of time. [Consumer quickstart](docs/CONSUMER_QUICKSTART.md)
 
 ![Synthetic cumulative cost comparison: break-even at 32 accepted invoices; at 100, high costs 1,000 and medium including setup costs 592 simulated micro-USD.](docs/assets/break-even.svg)
 

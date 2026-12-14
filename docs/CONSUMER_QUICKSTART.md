@@ -3,7 +3,7 @@
 Instale o wheel local no ambiente da aplicação. O núcleo usa a biblioteca padrão do Python 3.11–3.14. O exemplo de transporte usa o cliente OpenAI opcional do host.
 
 ```sh
-python -m pip install './dist/parion-0.2.0rc4-py3-none-any.whl[openai]'
+python -m pip install './dist/parion-0.2.0-py3-none-any.whl[openai]'
 ```
 
 ### Declare a referência e o catálogo uma vez

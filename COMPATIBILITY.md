@@ -1,6 +1,12 @@
 # Compatibility and migration
 
-Parion 0.1.0rc1 targets CPython 3.11–3.14. Its base runtime uses the standard library. SQLite supports a local catalog and a transactional single-host ledger. Optional extras supply HTTP or OpenAI clients. Applications can use their existing inference transports.
+Parion 0.2.0 targets CPython 3.11–3.14. Its base runtime uses the standard library. SQLite supports a local catalog and a transactional single-host ledger. Optional extras supply HTTP or OpenAI clients. Applications can use their existing inference transports.
+
+### Upgrading from 0.1.0
+
+Existing constructors and calls can omit the new keyword arguments. To adopt the pretrained maintenance policy, pass `pretrained=UtilityPreferences(...)`, declare the workload kind and supply the matching catalog and tariffs. Choose either this contract or an explicit `OptimizationPolicy` at construction. `use_bundled_evidence=False` disables matching against the packaged evidence.
+
+`select` still returns a local decision. `serve_budgeted` still accepts a host executor. The new `serve_maintenance_response` adapter is optional. Pretrained plan scope includes the resource digest, preferences and evidence opt-in. Load saved plans with matching settings. [Source and behavior to review](docs/release-review.md)
 
 ## Names and entry points
 

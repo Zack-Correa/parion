@@ -18,4 +18,10 @@ The workflow builds a source archive and a wheel from it. The build checks both 
 
 Before environment approval, download that run's distribution bundle, compare its `SOURCE` and `SHA256SUMS` to the summary, and confirm all installation jobs succeeded. From the extracted bundle run `shasum -a 256 -c SHA256SUMS`. The publishing job verifies the source is still the tip of `main` and uses the tested bundle with OIDC. A pre-existing distribution fails the upload. If an upload completes only partially, inspect the package index and reconcile it before any further action.
 
-After publication, verify a clean installation with `python -m pip install parion==0.1.0` and `parion-profile --help`. Creating a public release tag and GitHub release requires separate owner approval.
+### Manual handoff for 0.2.0
+
+1. When ready for external review, the owner can push just `release/v0.2.0` and open a PR against `main`. Review the release commit, the [scope and evidence](release-review.md), and the CI artifacts. If the branch changes, approve the new SHA and its test results.
+2. After independent approval, manually merge the PR. Record the resulting full `main` SHA, verify its tree against the approved tree, and wait for the required CI on that exact commit. Resolve any tree differences before publishing.
+3. From Actions, manually run **Publish Parion to PyPI** on `main`. Supply `0.2.0` and that exact post-merge SHA. Check the workflow bundle, source and hashes as described above. Approve the `pypi` environment only for the tested artifact ID. Local review hashes identify the local review files. The publishing run records the hashes for its own build.
+4. After a successful upload, install `parion==0.2.0` in a fresh environment, confirm `python -c "from importlib.metadata import version; print(version('parion'))"`, and run `parion-profile --help` and `parion-replay`.
+5. When the owner authorizes the final tag, create an annotated `v0.2.0` at the exact published SHA and push only that tag. The publication workflow is independent of tags. A GitHub release, if desired, is a separate manual action.

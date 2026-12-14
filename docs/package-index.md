@@ -6,10 +6,12 @@ Parion is a local-first Python SDK for model and reasoning-effort optimization. 
 
 Your host initiates calibration or imports compatible evidence. Parion compares cost and quality and can recommend a cheaper fixed configuration or keep the reference. In conservative mode, a downgrade requires independent holdout validation.
 
-The standard package also offers an opt-in pretrained maintenance policy. It prices
-candidate efforts at the host's tariffs, checks paired quality risk and can pay a bounded
-premium for lower latency. Its Responses adapter executes the selected configuration.
-The source distribution includes a runnable integration example and a consumer quickstart.
+The standard package also offers an opt-in pretrained policy for single-turn maintenance
+on the requested OpenAI model `gpt-5.6-luna`, using High, Medium or Low and a 1,600-token
+output limit. It prices candidate efforts at the host's tariffs, checks paired quality
+risk and can pay a bounded premium for lower latency. Its Responses adapter executes
+the selected effort. The general SDK can compare other models using host evidence.
+[Consumer quickstart](https://github.com/Zack-Correa/parion/blob/main/docs/CONSUMER_QUICKSTART.md) · [Supported scope and aggregate evidence](https://github.com/Zack-Correa/parion/blob/main/docs/release-review.md)
 
 ## Installation
 
