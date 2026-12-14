@@ -243,6 +243,73 @@ class GeneralistTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(Unsupported, "missing native media"):
             self.adapter.prepare(self.ref.profile, call, 100)
 
+    def test_all_exclusion_reasons_are_reported(self):
+        bare_ref = replace(self.ref, observations=())
+        bare_alt = replace(self.alt, observations=())
+        choice = self.engine(bare_ref, bare_alt).decide("Write a test", self.state, budget=9999)
+        self.assertEqual(choice.excluded["alt"], "insufficient_configuration_evidence")
+        self.assertEqual(choice.reasons["alt"][0], choice.excluded["alt"])
+        self.assertIn("insufficient_latency_evidence", choice.reasons["alt"])
+        self.assertEqual(choice.profile.id, "ref")
+        # A transport exclusion also reports whether evidence would have blocked it.
+        foreign = replace(
+            bare_alt,
+            profile=replace(
+                bare_alt.profile,
+                execution=replace(
+                    bare_alt.profile.execution, generation_parameters={"extra_body": "x"}
+                ),
+            ),
+        )
+        choice = self.engine(bare_ref, foreign).decide("Write a test", self.state, budget=9999)
+        self.assertIn("unforwardable", choice.reasons["alt"][0])
+        self.assertIn("insufficient_configuration_evidence", choice.reasons["alt"])
+        self.assertNotIn("alt", choice.estimates)
+
+    def test_reasons_do_not_change_a_permitted_switch(self):
+        choice = self.engine().decide("Explain the output.", self.state, budget=9999)
+        self.assertEqual(choice.profile.id, "alt")
+        self.assertNotIn("alt", choice.reasons)
+        self.assertEqual(choice.warnings, ())
+
+    async def test_output_cap_exhaustion_is_reported_without_switching(self):
+        async def capped(**body):
+            self.sent.append(body)
+            return SimpleNamespace(
+                model=body["model"],
+                status="incomplete",
+                incomplete_details=SimpleNamespace(reason="max_output_tokens"),
+            )
+
+        app = self.engine(replace(self.ref, adapter=replace(self.adapter, create=capped)))
+        choice, receipt, state = await self.call(app)
+        self.assertTrue(receipt.output_exhausted)
+        self.assertEqual(state.exhausted, ("ref",))
+        self.assertEqual(choice.warnings, ())
+        nxt = app.decide("Explain the output.", state, budget=9999)
+        self.assertEqual(nxt.warnings, ("reference_exhausted_output_cap",))
+        self.assertEqual(nxt.profile.id, "ref")
+        self.assertEqual(Session("s", exhausted=("a", "a")).exhausted, ("a",))
+
+    async def test_messages_stop_reason_reports_exhaustion(self):
+        async def stopped(**body):
+            return {"model": body["model"], "stop_reason": "max_tokens"}
+
+        adapter = replace(
+            self.adapter,
+            dialect="messages",
+            create=stopped,
+            efforts={"output_config.effort": ("high",)},
+        )
+        profile = replace(
+            self.ref.profile, execution=InferenceConfig("p", "r", "output_config.effort", "high")
+        )
+        wire = adapter.prepare(profile, Invocation("Explain"), 100)
+        receipt = await adapter.execute(wire, profile, "x")
+        self.assertTrue(receipt.output_exhausted)
+        receipt = await replace(adapter, create=self.adapter.create).execute(wire, profile, "y")
+        self.assertIsNone(receipt.output_exhausted)
+
     async def test_handoff_fee_is_settled_once(self):
         app = self.engine(switch_fee_microusd=7)
         _, _, state = await self.call(app, allowed={"ref"})

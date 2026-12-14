@@ -16,6 +16,8 @@ class ServingReceipt:
     value: object
     cost_microusd: int | None
     actual_config: tuple[str, str] | None = None
+    # True when the provider stopped at the output cap; None when not reported.
+    output_exhausted: bool | None = None
 
 
 async def serve_budgeted(

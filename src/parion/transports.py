@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .profiles import ModelProfile, integer, labels
 from .serving import ServingReceipt
@@ -157,6 +157,8 @@ class NativeAdapter:
         receipt = self.receipt(response, profile)
         if not isinstance(receipt, ServingReceipt):
             raise ValueError("host must return the original response and its billing receipt")
+        if receipt.output_exhausted is None:
+            receipt = replace(receipt, output_exhausted=self._exhausted(response))
         reported = getattr(response, "model", None)
         cfg = profile.execution
         if (
@@ -164,12 +166,27 @@ class NativeAdapter:
             and reported != cfg.deployment
             and reported not in self.model_aliases.get(profile.revision, ())
         ):
-            return ServingReceipt(receipt.value, receipt.cost_microusd, (str(reported), "unrecognized"))
+            return replace(receipt, actual_config=(str(reported), "unrecognized"))
         if cfg.effort_key == "reasoning.effort":
             effort = getattr(getattr(response, "reasoning", None), "effort", None)
             if effort is not None and effort != cfg.effort_value:
-                return ServingReceipt(receipt.value, receipt.cost_microusd, (str(reported), str(effort)))
+                return replace(receipt, actual_config=(str(reported), str(effort)))
         return receipt
+
+    def _exhausted(self, response):
+        """Whether the provider reports stopping at the output cap (None if unknown)."""
+
+        def get(obj, name):
+            return obj.get(name) if isinstance(obj, Mapping) else getattr(obj, name, None)
+
+        if self.dialect == "messages":
+            stop = get(response, "stop_reason")
+            return None if stop is None else stop == "max_tokens"
+        status = get(response, "status")
+        if status is None:
+            return None
+        details = get(response, "incomplete_details")
+        return status == "incomplete" and get(details, "reason") == "max_output_tokens"
 
 
 @dataclass(frozen=True)

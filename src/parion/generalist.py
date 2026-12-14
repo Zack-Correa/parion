@@ -124,9 +124,12 @@ class Session:
     id: str
     last: tuple | None = None
     failed: bool = False
+    # Configuration IDs whose response in this session stopped at the output cap.
+    exhausted: tuple[str, ...] = ()
 
     def __post_init__(self):
         label(self.id, "session ID")
+        object.__setattr__(self, "exhausted", tuple(dict.fromkeys(self.exhausted)))
 
 
 @dataclass(frozen=True)
@@ -140,6 +143,10 @@ class Choice:
     frontier: tuple
     cost_bound_microusd: int
     expected_utility_gain: float | None
+    # Every blocking reason per excluded candidate; `excluded` keeps the first one.
+    reasons: dict = field(default_factory=dict)
+    # Diagnostics for the host. They never change the selected configuration.
+    warnings: tuple = ()
 
 
 class IdentityMismatch(ValueError):
@@ -191,6 +198,7 @@ class GeneralistEngine:
         pref, ref = self.preferences, self.catalog[self.reference]
         ref_cfg = ref.profile.execution
         excluded, rows, quotes, prepared = {}, {}, {}, {}
+        unrepresentable = []
         sent_to = set(self.catalog) if allowed is None else set(allowed)
         if sent_to - self.catalog.keys():
             raise ValueError("unknown authorized configuration")
@@ -209,6 +217,7 @@ class GeneralistEngine:
                 wire = deployment.adapter.prepare(p, call, self.limit)
             except Unsupported as error:
                 excluded[key] = str(error)
+                unrepresentable.append(key)
                 continue
             if not isinstance(wire, Prepared):
                 raise ValueError("adapter must return a bounded Prepared input")
@@ -280,16 +289,48 @@ class GeneralistEngine:
         base = rows.get(self.reference)
         if base is None:
             raise PolicyUnsatisfied(f"cannot evaluate authorized reference: {excluded}")
+        reasons = {key: [why] for key, why in excluded.items()}
         points = {}
         for key, row in rows.items():
-            if key in excluded:
-                continue
             if key != self.reference:
-                problem = self._reject(self.catalog[key], row, ref, base)
-                if problem:
-                    excluded[key] = problem
+                problems = self._problems(self.catalog[key], row, ref, base)
+                if key in excluded:
+                    reasons[key] += [p for p in problems if p not in reasons[key]]
                     continue
+                if problems:
+                    excluded[key] = problems[0]
+                    reasons[key] = problems
+                    continue
+            elif key in excluded:
+                continue
             points[key] = (1 - row.quality, row.cost, row.seconds)
+        for key in unrepresentable:
+            # Diagnostic only: would evidence also have blocked this candidate? The
+            # reference's prepared input stands in for the unrepresentable one.
+            p = self.catalog[key].profile
+            if p.input_price is None or p.output_price is None:
+                reasons[key].append("incomplete_tariff")
+                continue
+            proxy = estimate(
+                self.catalog[key],
+                call,
+                req,
+                prepared[self.reference],
+                self.limit,
+                prior,
+                cache=0,
+                paired_reference=False,
+                bank=self._bank,
+                panels=self._panels,
+                anchor_role=ref.compute_role,
+            )
+            for point in (proxy, base):
+                if "tariff" in point.evidence or "insufficient" in point.evidence:
+                    if point.evidence not in reasons[key]:
+                        reasons[key].append(point.evidence)
+        warnings = ()
+        if self.reference in session.exhausted:
+            warnings = ("reference_exhausted_output_cap",)
         if not points:
             raise PolicyUnsatisfied(f"no authorized affordable decision: {excluded}")
 
@@ -327,27 +368,39 @@ class GeneralistEngine:
             frontier,
             quotes[winner],
             loss(base) - loss(rows[winner]) if winner != self.reference else 0.0,
+            {key: tuple(why) for key, why in reasons.items()},
+            warnings,
         )
         return choice, prepared[winner]
 
     def _reject(self, binding, row, ref, base):
-        pref = self.preferences
+        problems = self._problems(binding, row, ref, base)
+        return problems[0] if problems else None
+
+    def _problems(self, binding, row, ref, base):
+        """All blocking reasons, in the order `_reject` has always reported them."""
+        pref, found = self.preferences, []
+
+        def add(problem):
+            if problem not in found:
+                found.append(problem)
+
         for point in (row, base):
             if "tariff" in point.evidence or "insufficient" in point.evidence:
-                return point.evidence
+                add(point.evidence)
         if "compute_role_transfer" in (row.evidence, base.evidence) and row.evidence != base.evidence:
-            return "incompatible_transfer_evidence"
+            add("incompatible_transfer_evidence")
         if row.evidence.startswith("declared_peer") or base.evidence.startswith("declared_peer"):
             if not ref.peer_group or binding.peer_group != ref.peer_group:
-                return "incompatible_peer_evidence"
+                add("incompatible_peer_evidence")
         if pref.time_value and (
             row.evidence.endswith("pooled_time") != base.evidence.endswith("pooled_time")
         ):
-            return "incomparable_latency_evidence"
+            add("incomparable_latency_evidence")
         if pref.time_value and (base.seconds is None or row.seconds is None):
-            return "insufficient_latency_evidence"
+            add("insufficient_latency_evidence")
         if row.cost > base.cost + pref.premium_microusd:
-            return "expected_premium_limit"
+            add("expected_premium_limit")
         margin = max(row.uncertainty, base.uncertainty)
         net = (
             base.quality - row.quality + margin
@@ -359,8 +412,8 @@ class GeneralistEngine:
             net > pref.max_net_loss
             or gross + (margin if row.net_upper is None else 0) > pref.max_individual_loss
         ):
-            return "estimated_quality_risk"
-        return None
+            add("estimated_quality_risk")
+        return found
 
     def decide(self, call, session, *, budget, **constraints):
         return self._plan(call, session, budget=budget, **constraints)[0]
@@ -400,4 +453,7 @@ class GeneralistEngine:
         # A missing attestation cannot justify cache reuse or a verified session pin.
         last = deployment.identity if receipt.actual_config is not None else None
         failed = False if accepted is None else not accepted(receipt.value)
-        return choice, receipt, Session(session.id, last, failed)
+        exhausted = session.exhausted
+        if receipt.output_exhausted:
+            exhausted += (choice.profile.id,)
+        return choice, receipt, Session(session.id, last, failed, exhausted)
