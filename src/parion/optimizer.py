@@ -22,6 +22,8 @@ from .recovery import RecoveryDecision, after_validation
 from .registry import _entry, outcome_identity, pricing_identity
 from .routing import PolicyUnsatisfied, Request, _cost, _eligible
 from .validation import ValidationStudy
+from .utility import UtilityPreferences, _DIGEST as _UTILITY_DIGEST, _METHOD, select_pretrained
+from .maintenance import _profiles as maintenance_profiles
 
 
 def _digest(data):
@@ -43,7 +45,11 @@ class InferenceOptimizer:
 
     def __init__(self, *, reference: ModelProfile, candidates=(), rubric: str,
                  workload_scope: str, policy: OptimizationPolicy | None = None, recovery_paths=(),
-                 use_bundled_evidence: bool = True, workload_kind: str | None = None):
+                 use_bundled_evidence: bool = True, workload_kind: str | None = None,
+                 pretrained: UtilityPreferences | None = None):
+        if pretrained is not None and (not isinstance(pretrained, UtilityPreferences) or policy is not None):
+            raise ValueError("choose a pretrained utility contract or a local optimization policy")
+        self._pretrained = pretrained
         if workload_kind is not None:
             label(workload_kind, "workload kind")
         self.workload_kind = workload_kind
@@ -80,6 +86,13 @@ class InferenceOptimizer:
         self._scope = _digest([reference.id, self._identities, self._tariffs, rubric, workload_scope, asdict(self.policy)])
         if workload_kind is not None:
             self._scope = _digest([self._scope, workload_kind])
+        if pretrained is not None:
+            self._scope = _digest([self._scope, _UTILITY_DIGEST, asdict(pretrained), use_bundled_evidence])
+            for profile in self.catalog.models:
+                bound_rate = profile.max_input_price if profile.max_input_price is not None else profile.input_price
+                if bound_rate is not None and (pretrained.cache_write_price or 0) > bound_rate:
+                    raise ValueError("max_input_price must cover cache writes for a bounded dispatch")
+        self._utility_profiles = maintenance_profiles(self, _METHOD) if pretrained and use_bundled_evidence else {}
         self._cases = {}
         self._rows = {}
         self._sources = set()
@@ -112,6 +125,10 @@ class InferenceOptimizer:
                                                 "reason", "primary_baseline", "execution_authorized")
             }
         return diagnostic
+
+    @property
+    def pretrained(self):
+        return self._pretrained
 
     @property
     def policy(self):
@@ -318,12 +335,14 @@ class InferenceOptimizer:
         return prior["recommendation"]
 
     def select(self, request: Request, *, workflow=None, embedding=None, session=None,
-               max_cost_microusd=None):
+               max_cost_microusd=None, maintenance_language=None):
         """Return a recommendation. A session is a pinned (config ID, revision) tuple."""
         if not isinstance(request, Request):
             raise TypeError("provide a Request with the host's contract and token envelope")
         if workflow is not None:
             label(workflow, "workflow")
+        if maintenance_language is not None:
+            label(maintenance_language, "maintenance language")
         if max_cost_microusd is not None:
             integer(max_cost_microusd, "request ceiling")
         decision_policy = self._economic_policy() if self._fit["strategy"] == "knn" else self.policy
@@ -339,6 +358,13 @@ class InferenceOptimizer:
         prior_id = self._historical_candidate(request, session)
         if prior_id is not None:
             options.insert(0, (prior_id, "historical_prior"))
+        pretrained_id = None
+        if (self._utility_profiles and not self._active and not self._cases and not self._accounts and
+                not self._invalid and self._study.frozen is None and not self._recovery_paths):
+            chosen = select_pretrained(self, request, maintenance_language, max_cost_microusd)
+            if chosen is not None:
+                pretrained_id, _ = chosen
+                options.insert(0, chosen)
         if session is not None:
             config_id, revision = session
             if config_id not in self._profiles or self._profiles[config_id].revision != revision:
@@ -351,7 +377,7 @@ class InferenceOptimizer:
             if config_id is None or config_id in self._invalid:
                 continue
             metrics = (self._fit["alternatives"] if scoped is None else scoped).get(config_id, {})
-            if config_id != reference and config_id != prior_id:
+            if config_id != reference and config_id not in (prior_id, pretrained_id):
                 if novel or not allowed or (conservative and config_id != key):
                     continue
                 # A fallback or a pinned alternative needs its own scope-specific admission.
@@ -561,7 +587,8 @@ class InferenceOptimizer:
                 d["evidence"]["header"] != self.evidence_header()):
             raise ValueError("incompatible plan schema, catalog, policy, rubric or workload scope")
         fresh = type(self)(reference=self.reference, candidates=self.catalog.models[1:],
-                           policy=self.policy, rubric=self.rubric, workload_scope=self.workload_scope,
+                           policy=None if self.pretrained else self.policy, pretrained=self.pretrained,
+                           rubric=self.rubric, workload_scope=self.workload_scope,
                            recovery_paths=self._recovery_paths,
                            use_bundled_evidence=self._use_bundled_evidence, workload_kind=self.workload_kind)
         for name, account in d["accounts"].items():

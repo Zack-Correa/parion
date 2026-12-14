@@ -1,6 +1,7 @@
 """Local-first capability and task based model routing."""
 from .optimizer import InferenceOptimizer, OptimizationDecision
-from .serving import ServingReceipt, serve_budgeted
+from .serving import ServingReceipt, serve_budgeted, serve_maintenance_response
+from .utility import UtilityPreferences
 from .optimization_policy import OptimizationPolicy, Outcome, Workload
 from .optimization_calibration import CalibrationReceipt, CalibrationResult
 from .flows import Embedding, FlowAssessment, FlowCase, FlowPolicy
@@ -12,8 +13,8 @@ from .routing import (RoutingSession, BrainstormSession, Classifier, Decision, J
                       Request, Router, TurnDecision)
 
 __all__ = [
-    "InferenceOptimizer", "OptimizationDecision", "OptimizationPolicy", "Outcome",
-    "Workload", "CalibrationReceipt", "CalibrationResult", "ServingReceipt", "serve_budgeted",
+    "InferenceOptimizer", "OptimizationDecision", "OptimizationPolicy", "UtilityPreferences", "Outcome",
+    "Workload", "CalibrationReceipt", "CalibrationResult", "ServingReceipt", "serve_budgeted", "serve_maintenance_response",
     "InferenceConfig", "Embedding", "FlowAssessment", "FlowCase", "FlowPolicy",
     "BudgetBalance", "BudgetedRouter", "SessionBudgetLedger", "TurnConflict",
     "RoutingSession", "BrainstormSession", "CandidateOutput", "Catalog", "Classifier", "Decision", "EvaluationCase", "EvaluationSuite",

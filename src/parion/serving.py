@@ -79,3 +79,46 @@ async def serve_budgeted(
         raise ValueError("execution must return a ServingReceipt")
     await _ledger_call(ledger.settle, *key, inference_cost=receipt.cost_microusd)
     return decision, receipt
+
+
+async def serve_maintenance_response(optimizer, request, *, create, charge, ledger,
+                                     session_id, attempt_id, **constraints):
+    """Execute a single native Responses call with the selected maintenance configuration.
+
+    Supply an async responses.create using a client with retries disabled and a synchronous
+    charge(response, profile) returning authoritative total micro-USD or None. The host
+    supplies a conservative input-token bound including framing. The returned receipt
+    retains the original response object. This adapter supports single-user text only.
+    """
+    if request.reference or request.routing_context or request.required or request.output_contract:
+        raise ValueError("this maintenance adapter supports a single plain-text input")
+    def quote(decision, submitted):
+        config = decision.profile.execution
+        if (config is None or config.provider != "openai" or config.effort_key != "reasoning.effort" or
+                config.effort_value not in ("high", "medium", "low") or
+                decision.profile.id in optimizer._recovery_paths or
+                dict(config.generation_parameters) != {"max_output_tokens": submitted.max_output_tokens}):
+            raise ValueError("incompatible native maintenance execution configuration")
+        return decision.cost_bound_microusd
+
+    async def execute(decision, submitted, key):
+        config = decision.profile.execution
+        response = await create(model=config.deployment, reasoning={"effort": config.effort_value},
+                                input=submitted.prompt, max_output_tokens=submitted.max_output_tokens)
+        actual = None
+        returned_model = getattr(response, "model", None)
+        returned_effort = getattr(getattr(response, "reasoning", None), "effort", None)
+        if returned_model and returned_effort:
+            actual = next(((p.id, p.revision) for p in optimizer.catalog.models
+                           if p.execution and p.execution.provider == config.provider and
+                           p.execution.deployment == returned_model and p.execution.effort_key == config.effort_key
+                           and p.execution.effort_value == returned_effort and
+                           p.execution.generation_parameters == config.generation_parameters),
+                          (str(returned_model), str(returned_effort)))
+        elif ((returned_model and returned_model != config.deployment) or
+              (returned_effort and returned_effort != config.effort_value)):
+            actual = (str(returned_model), str(returned_effort))
+        return ServingReceipt(response, charge(response, decision.profile), actual)
+
+    return await serve_budgeted(optimizer, request, ledger=ledger, session_id=session_id,
+                                attempt_id=attempt_id, execute=execute, whole_path_bound=quote, **constraints)

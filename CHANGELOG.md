@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0rc4
+
+Opt in to a bundled maintenance utility policy with host pricing, paired quality limits
+and bounded latency premiums. The Responses adapter executes the selected effort.
+
 ## 0.2.0rc3
 
 - Bundled paired maintenance evidence and added host-priced calibration planning for
