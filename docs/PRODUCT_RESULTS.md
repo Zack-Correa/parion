@@ -1,6 +1,6 @@
 # Product results
 
-The general serving API changed reasoning settings in three historical populations. On the 56 held-out single-turn software tasks it saved about six cumulative minutes and lost one accepted result. No model switch occurred in either historical comparison with a named premium reference or in the blinded four-arm software replay. The implementation dispatched different models in the integration harness. Evidence of a cross-model benefit for a consumer using a heterogeneous catalog remains outstanding.
+The general serving API changed reasoning settings in three historical populations. On the 56 held-out single-turn software tasks it saved about six cumulative minutes and lost one accepted result. No model switch occurred in the historical heterogeneous comparisons, including the 18-entry catalog, two-model Python patches and domain questions. The implementation dispatched different models in the integration harness. Evidence of a cross-model benefit for a consumer using a heterogeneous catalog remains outstanding.
 
 ## Historical outcomes
 
@@ -13,6 +13,7 @@ Each row compares the executable balanced policy, with zero authorized expected 
 | Graded software | 56 | 48 → 47 | 1 / 0 | 0 / 56 | 0.19353 → 0.12416 | 636.32 → 279.03 | -56.15% |
 | Python patches | 12 | 11 → 11 | 0 / 0 | 0 / 0 | 0.10594 → 0.10594 | 467.11 → 467.12 | +0.00% |
 | Heterogeneous catalog | 16 | 14 → 14 | 0 / 0 | 0 / 0 | 0.03214 → 0.03214 | 104.16 → 104.17 | +0.01% |
+| Domain questions | 12 | 4 → 4 | 0 / 0 | 0 / 0 | 0.00567 → 0.00567 | 17.27 → 17.27 | +0.01% |
 
 A loss is a task passed only by the reference. A gain is a task passed only by Parion. The two measures retain differences that cancel in aggregate acceptance. Time is cumulative, so concurrent wall-clock savings cannot be inferred.
 
@@ -23,6 +24,7 @@ A loss is a task passed only by the reference. A gain is a task passed only by P
 | Graded software | 0.004032 → 0.002642 | 5.75 → 3.53 | 34.11 → 13.27 | 13.26 → 5.94 | -1.79 | 1758 |
 | Python patches | 0.009631 → 0.009631 | 19.70 → 19.70 | 127.56 → 127.56 | 42.46 → 42.47 | +0.00 | 592 |
 | Heterogeneous catalog | 0.002296 → 0.002296 | 2.10 → 2.10 | 30.99 → 30.99 | 7.44 → 7.44 | +0.00 | 423 |
+| Domain questions | 0.001419 → 0.001419 | 1.37 → 1.37 | 1.89 → 1.89 | 4.32 → 4.32 | +0.00 | 271 |
 
 Seconds per acceptance divides total elapsed time over all attempts by accepted results. It includes failed attempts. It does not forecast the time to a successful user retry. None of these policies dispatched an automatic recovery. Unknown charges on the same five maintenance High calls cancel in the paired difference. The displayed intervals assign those calls zero through their full envelope.
 
@@ -35,6 +37,7 @@ Seconds per acceptance divides total elapsed time over all attempts by accepted 
 | Graded software | +6380.15 | +1.23882 | -35.85% | 1000 | +2.4256 |
 | Python patches | -0.45 | +0.00000 | -0.00% | 0 | -0.0001 |
 | Heterogeneous catalog | -0.36 | +0.00000 | -0.00% | 0 | -0.0001 |
+| Domain questions | -0.20 | +0.00000 | -0.00% | 0 | -0.0000 |
 
 Utility uses the default $0.0002 per second and $0.005 for an accepted result. It is a valuation under that preference, distinct from a bill. A realized premium can occur despite a zero *expected* premium at selection time. Projection assumes the same task mix and illustrative tariffs.
 
@@ -45,6 +48,7 @@ Utility uses the default $0.0002 per second and $0.005 for an accepted result. I
 | Graded software | 56 | 55 | 55 | 55 | 0 | 0 | 1 |
 | Python patches | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Heterogeneous catalog | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Domain questions | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 ¹ Opposite cost and latency directions with positive realized utility. Utility includes changed acceptance. Counts use changed calls with priced receipts.
 
@@ -55,6 +59,8 @@ Utility uses the default $0.0002 per second and $0.005 for an accepted result. I
 - **Graded software.** Four blinded requested configurations, a larger model on High, Medium and Low, and a smaller direct model. Native effort was requested but generally unconfirmed in the receipts. The eligible original single-turn population had 21 registration-side cases and 56 previously held-out cases across seven workflows. Role centroids used only the registration-side cases. The task prior excluded the entire graded study during scoring. The SDK chose a reduced effort across this evaluation. The historical elapsed measure includes verification. Multi-phase sessions are outside this comparison.
 - **Python patches.** Leave-one-project-out on two repositories, 12 tasks, four Sol/Luna requested configurations. The comparator was Sol High. Insufficient comparable quality evidence or the expected premium limit excluded every alternative. Requested deployment and effort are observable. Provider revision attestation and actual bills are unavailable.
 - **Heterogeneous catalog.** The pre-existing study recorded 14 registration and 16 distinct evaluation prompts per executor. Registration yielded 18 distinct, stable returned identities out of 24 requested entries. Freeze one alias per returned identity, use comparable prior prompts for local estimates and paired registration outcomes for risk, then select before reading test outcomes. Every chosen returned identity matched registration. The primary comparator was the flagship family named in the original protocol, using provider-default reasoning. The record does not establish a maximum-effort configuration. The same reference won all 16 under both balanced and speed with a $0.001 authorized premium. A preliminary exact-name-only replay also preserved the reference throughout.
+
+- **Domain questions.** Business, economics and mathematics, four test questions per domain. The host registered two stable configurations using the original twelve calibration questions. The reference was the larger available model at provider-default reasoning. Paired outcomes came from the original grade records. The six science smoke questions did not enter registration or evaluation. This assesses routing with domain-local observations, not unmeasured cross-domain transfer.
 
 Earlier studies informed the architecture and policy, including previously held-out examples. These retrospective evaluations isolate fitted coefficients or host registration rows as described. They are not independent prospective tests of the product design.
 
@@ -75,6 +81,7 @@ Earlier studies informed the architecture and policy, including previously held-
 | Graded software | medium | 48 | 0 / 0 | 0.12882 | 302.88 |
 | Graded software | low | 47 | 1 / 0 | 0.11431 | 234.00 |
 | Graded software | small | 37 | 11 / 0 | 0.40604–0.52073 | 954.58 known only |
+| Domain questions | compact | 1 | 3 / 0 | 0.00604 | 11.33 |
 
 Fixed alternatives can match or beat the SDK. In particular a constant effort reproduced the selected actions in the exact-output and graded software comparisons. These results support automated configuration choice for those populations. They do not isolate a benefit from per-prompt adaptation.
 
@@ -103,6 +110,9 @@ Fixed alternatives can match or beat the SDK. In particular a constant effort re
 | Heterogeneous catalog / brainstorm | 3 | 0 | 2 → 2 | 0 / 0 | +0.00000 | -0.00 |
 | Heterogeneous catalog / general | 3 | 0 | 3 → 3 | 0 / 0 | +0.00000 | -0.00 |
 | Heterogeneous catalog / implementation | 7 | 0 | 6 → 6 | 0 / 0 | +0.00000 | -0.00 |
+| Domain questions / business | 4 | 0 | 1 → 1 | 0 / 0 | +0.00000 | -0.00 |
+| Domain questions / economics | 4 | 0 | 2 → 2 | 0 / 0 | +0.00000 | -0.00 |
+| Domain questions / math | 4 | 0 | 1 → 1 | 0 / 0 | +0.00000 | -0.00 |
 
 ## Final distributed resource and workflow evidence
 

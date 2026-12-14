@@ -25,7 +25,15 @@ The complete Claude report and the findings consolidated in the implementation d
 
 The standard archive inspection compares the wheel and source archive byte-for-byte with the tracked payload and a packaging-metadata allowlist. The new resource contains only allowed study labels, public requested configurations and numeric aggregates. No original prompt, generated answer, item identifier, private mapping, endpoint, secret or recorded tariff was added. The local extraction scripts, originals and verification logs are outside the repository. The previously distributed deidentified archive is retained.
 
-The core and extras test matrix, wheel installation, source installation and the offline acceptance harness are checked from clean environments. See the accompanying handoff for archive hashes. The harness uses recording clients; no live provider billing, stream cancellation or third-party service reliability assessment took place.
+| Installed verification | Result |
+| --- | --- |
+| Core wheel and sdist on CPython 3.11.15, 3.12.13, 3.13.7 and 3.14.4 | Eight clean environments. Each discovered 216 tests, passed 214 and skipped the two optional HTTP checks. |
+| Wheel with HTTP and OpenAI extras on CPython 3.12.13 | All 216 passed. |
+| Generalist A–J and live-example CLI startup | Passed from all nine installations, with socket access disabled. Thirty recording-client dispatches per acceptance run. |
+| Actual async client serialization | OpenAI 2.54.0 and Anthropic 2.20.0 serialized two requests to in-process HTTP transports. Models, native reasoning, input, responses and settlement were checked. |
+| Historical sources | 58 primary and 11 supplemental inputs matched their recovered digests. |
+
+The handoff contains the final archive hashes. Third-party provider availability, live billing and stream cancellation were outside these runs. [Native client serialization check](../examples/release/generalist_wire.py)
 
 ## Remaining blockers and limitations
 
