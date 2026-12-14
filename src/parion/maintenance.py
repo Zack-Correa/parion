@@ -71,7 +71,7 @@ def _profiles(optimizer, method):
     scopes = defaultdict(list)
     reference = optimizer.reference
     cfg = reference.execution
-    if (cfg is None or cfg.effort_value != "high" or cfg.effort_key != method["effort_key"] or
+    if (cfg is None or cfg.provider != "openai" or cfg.effort_value != "high" or cfg.effort_key != method["effort_key"] or
             cfg.deployment != method["requested_model"] or reference.revision != cfg.deployment or
             dict(cfg.generation_parameters) != {"max_output_tokens": method["output_limit_including_reasoning"]}):
         return {}

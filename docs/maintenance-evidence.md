@@ -25,6 +25,7 @@ of all accepted work. Central acquisition costs belong to the developer.
 ## Matching and planning
 
 The lookup requires the recorded public requested name, a high-effort reference,
+the OpenAI-native host catalog namespace (`openai`),
 the native effort description `reasoning.effort`, the 1,600-token output
 contract and one unambiguous local profile per compared effort. The host maps
 that effort description to its own transport. Matched profiles have the same

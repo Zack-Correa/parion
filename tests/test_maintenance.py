@@ -84,7 +84,7 @@ class MaintenanceEvidenceTests(unittest.TestCase):
     def test_identity_ambiguity_opt_out_and_local_precedence(self):
         app=optimizer(workload_kind="maintenance_repair")
         high,medium,low=app.catalog.models
-        for ref in (replace(high,revision="other"), replace(high,execution=replace(high.execution,deployment="other")),
+        for ref in (replace(high,revision="other"), replace(high,execution=replace(high.execution,provider="other")), replace(high,execution=replace(high.execution,deployment="other")),
                     replace(high,execution=replace(high.execution,effort_key="other")),
                     replace(high,execution=replace(high.execution,generation_parameters={"max_output_tokens":512}))):
             self.assertEqual(optimizer(reference=ref).calibration_comparison()["comparisons"],{})
