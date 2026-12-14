@@ -345,4 +345,20 @@ def format_report(report):
                 f"{name} ({count})" for name, count in sorted(report[key].items())) + ".")
     if report["revalidate"]:
         lines.append("Revalidation signals include " + ", ".join(report["revalidate"]) + ".")
+    if "history" in report:
+        history = report["history"]
+        prior = history["catalog_match"]["empirical_prior"]
+        lines.append(f"Historical prior: {prior['reason']}.")
+        pair = history["registration"]
+        if pair:
+            lines.append(f"{pair['study']} registration on {pair['cases']} paired cases: "
+                         f"low lost {pair['losses']} reference successes and gained {pair['gains']}.")
+            for arm, cell in pair["arms"].items():
+                price = _show(cell["estimated_microusd_per_accept"])
+                lines.append(f"  {arm}: {cell['accepted']} accepted, p95 {cell['p95_ms']} ms, "
+                             f"estimated {price} micro-USD per acceptance at host rates.")
+        supplement = history["local_report"]
+        lines.append(f"Local reference report: {supplement['status']}.")
+        if supplement["status"] == "available":
+            lines.extend(supplement["catalog"]["summary"])
     return "\n".join(lines)

@@ -46,14 +46,26 @@ def _value(cell, profile, policy):
         return cell["p95_ms"]
     if policy.objective == "reasoning_tokens":
         return cell["reasoning"] / cell["accepted"]
-    if None in (profile.input_price, profile.output_price):
+    return _tariff_value(cell, profile)
+
+
+def _tariff_value(cell, profile):
+    if not cell["accepted"] or None in (profile.input_price, profile.output_price):
         return None
     if cell["cached"] and profile.cache_read_price is None:
         return None
-    charge = ((cell["input"] - cell["cached"]) * profile.input_price +
-              cell["cached"] * (profile.cache_read_price or 0) + cell["output"] * profile.output_price)
-    # Constant common scale cancels in relative gains. Admission requires equal paired acceptance.
-    return charge / cell["accepted"]
+    weighted_tokens = ((cell["input"] - cell["cached"]) * profile.input_price +
+                       cell["cached"] * (profile.cache_read_price or 0) +
+                       cell["output"] * profile.output_price)
+    # Rates are per million tokens. Keep the RC1 scale in decision arithmetic.
+    return weighted_tokens / cell["accepted"]
+
+
+def _low_profiles(catalog, provider, cfg, recovery_paths):
+    return [m for m in catalog.models if m.id not in recovery_paths and m.execution and
+                  m.execution.provider == provider and m.execution.deployment == cfg.deployment and
+                  m.revision == cfg.deployment and m.execution.effort_key == cfg.effort_key and
+                  m.execution.effort_value == "low" and not m.execution.generation_parameters]
 
 
 def empirical_prior(catalog, reference, policy, rubric, scope, kind, recovery_paths):
@@ -80,10 +92,7 @@ def empirical_prior(catalog, reference, policy, rubric, scope, kind, recovery_pa
                   "host_declared_workload_similarity", cases=prior["cases"], losses=prior["losses"],
                   gains=prior["gains"], project_or_template_groups=prior["project_or_template_groups"],
                   objective=policy.objective, evidence_role="empirical_prior", partition="calibration")
-    candidates = [m for m in catalog.models if m.id not in recovery_paths and m.execution and
-                  m.execution.provider == provider and m.execution.deployment == cfg.deployment and
-                  m.revision == cfg.deployment and m.execution.effort_key == cfg.effort_key and
-                  m.execution.effort_value == "low" and not m.execution.generation_parameters]
+    candidates = _low_profiles(catalog, provider, cfg, recovery_paths)
     if len(candidates) != 1:
         return dict(status, reason="missing_or_ambiguous_candidate")
     if prior["cases"] < policy.min_cases:
@@ -105,3 +114,53 @@ def empirical_prior(catalog, reference, policy, rubric, scope, kind, recovery_pa
     return dict(status, recommendation=candidates[0].id, observed_relative_gain=gain,
                 max_observed_input=prior["low"]["max_input"], max_observed_output=prior["low"]["max_output"],
                 reason="paired_registration_gain_unverified_locally")
+
+
+def _local_report():
+    """Read an optional local installation resource only on an explicit report request."""
+    root = files("parion").joinpath("data")
+    manifest = root.joinpath("local-report-v1.sha256")
+    payload = root.joinpath("local-report-v1.json")
+    try:
+        if not manifest.is_file() and not payload.is_file():
+            return {"status": "absent"}
+        digest = manifest.read_text(encoding="ascii").strip()
+        pack = json.loads(_read("local-report-v1.json", digest))
+        if (type(pack["schema"]) is not int or pack["schema"] != 1 or
+                pack["classification"] != "private" or pack["role"] != "report_only" or
+                not isinstance(pack["sections"], dict) or not isinstance(pack["summary"], list) or
+                not all(isinstance(line, str) for line in pack["summary"])):
+            raise ValueError("unsupported report resource")
+        return {"status": "available", "sha256": digest, "catalog": pack}
+    except (OSError, KeyError, ValueError, TypeError):
+        return {"status": "invalid", "reason": "local_report_rejected"}
+
+
+def history_report(diagnostic, reference, catalog, recovery_paths):
+    """Look up registration facts without adding application outcomes or projections."""
+    prior = diagnostic["empirical_prior"]
+    result = {"catalog_match": diagnostic, "registration": None}
+    if diagnostic["status"] == "disabled":
+        return dict(result, local_report={"status": "disabled"})
+    result["local_report"] = _local_report()
+    if "study" not in prior:
+        return result
+    cfg = reference.execution
+    try:
+        pair = next(p for p in _index()["priors"]
+                    if (p["study"], p["model"]) == (prior["study"], cfg.deployment))
+    except (OSError, ValueError, TypeError, KeyError, StopIteration):
+        return dict(result, registration_error="bundled_resource_rejected")
+    low = _low_profiles(catalog, cfg.provider, cfg, recovery_paths)
+    cells = {}
+    for arm, profile in (("high", reference), ("low", low[0] if len(low) == 1 else None)):
+        cell = pair[arm]
+        price = _tariff_value(cell, profile) if profile else None
+        cells[arm] = dict(cell, host_profile=profile.id if profile else None,
+                          estimated_microusd_per_accept=None if price is None else price / 1_000_000)
+    result["registration"] = dict(
+        study=pair["study"], requested_model=pair["model"], partition="calibration",
+        cases=pair["cases"], groups=pair["project_or_template_groups"], losses=pair["losses"],
+        gains=pair["gains"], applicability=prior["applicability"], revision_attested=False,
+        source_sha256=_INDEX_DIGEST, arms=cells)
+    return result

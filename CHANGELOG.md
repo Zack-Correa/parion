@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0rc2
+
+- Added an optional historical section to structured and text optimizer reports.
+  Compatible registrations show measured quality changes and host-priced effort comparisons.
+  Authorized local report catalogs are loaded on demand with an integrity check.
+- The three distributed evidence resources retain their RC1 checksums. Selection,
+  calibration, conservative admission, and best-effort boundaries follow RC1.
+
 ## 0.2.0rc1
 
 - Bundle historical evidence and an offline, opt-in best-effort reasoning policy for compatible workloads.

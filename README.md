@@ -18,6 +18,10 @@ In the reproducible offline invoice fixture, medium effort costs 4 simulated mic
 
 The fixture supplies deterministic synthetic responses and simulated charges. It excludes calibration costs and does not measure or predict live-model savings. [Fixture and arithmetic](PUBLICATION.md).
 
+For an offline cost and quality comparison, call `optimizer.report(include_history=True)`.
+A matching historical study shows observed paired losses and gains, measured latency,
+and estimated cost per acceptance at your catalog prices. [Reading historical comparisons](docs/bundled-evidence.md)
+
 ## Compare models and reasoning settings
 
 ![Conceptual quality–cost comparison: a lower-cost candidate and an expensive reference both above the application quality threshold.](docs/assets/inference-frontier.svg)

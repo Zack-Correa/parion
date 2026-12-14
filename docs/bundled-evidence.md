@@ -66,3 +66,33 @@ Identifiers are study-scoped opaque keys. `case` preserves pairing, `arm` preser
 Missing fields mean unknown. `terminal` refers to the recorded event or journal state. Receipt presence and acceptance are separate. Durations are milliseconds unless the field explicitly says seconds. Input accounting is source-native. It includes cached input in the personal pilots and represents ordinary input in the catalog matrix and compute discovery. Reasoning is a component of output. Avoid summing cache with input or pooling different providers' counters without an accounting contract. A grade on a serving turn has a different denominator from a whole-session grade.
 
 The lower-level `Router` still uses its host catalog, contract, optional classifier and affinity policy. The tier and decision-protocol classifiers use different taxonomies. On the matching four-task taxonomy, a fit using only public SDK signals reproduced the local rule result of 13/24 on archived validation. No validated mapping connects their accuracy to a particular executor in a new host catalog. Session records support preserving an existing warm pin and provide no portable per-switch penalty or universal semantic-routing uplift.
+
+## Compare the historical efforts at application prices
+
+Call `optimizer.report(include_history=True)["history"]` in any adoption mode. The
+`registration` entry shows the paired sample, gains and losses relative to high,
+and each effort's accepted count, token mix and p95. A compatible reference
+identifies the study. The report estimates micro-USD per accepted result for
+each uniquely matched profile with sufficient host prices. It prices all
+measured tokens, including those spent on failed cases, and divides by measured
+acceptances. Cache reads use the host's cache-read rate. Prices are per million
+tokens. Missing prices produce an unknown estimate. These estimates describe
+the historical registration sample with its recorded usage coverage. For
+example, Luna lost two high successes on the six paired Python registration
+cases. A lower estimated bill can coexist with a quality veto.
+
+`catalog_match.empirical_prior.reason` explains the historical recommendation
+or abstention. The active plan, request constraints, local qualification and
+serving observations remain authoritative for the application. The history
+section adds zero local calibration rows and zero acquisition charges.
+`report(include_history=True, text=True)` renders the comparison. The default
+report and selection path skip the supplemental report read.
+
+An authorized local installation can carry an additional versioned report
+catalog. The same history call discovers it in the installed package data and
+returns its population, methods, uncertainties and provenance under
+`local_report.catalog`. These studies are reference material across their own
+populations. Inspect the source population before interpreting a result.
+Standard distributions return `local_report.status == "absent"`. A failed
+integrity check returns `"invalid"`. Opting out with
+`use_bundled_evidence=False` disables both historical sections.

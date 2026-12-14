@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .budget import _ledger_call
 from .bundled import inspect_catalog
-from .knowledge import empirical_prior
+from .knowledge import empirical_prior, history_report
 from .flows import Embedding
 from .optimization_calibration import run_calibration
 from .optimization_policy import OptimizationPolicy, Outcome, Workload, fit, local_choice
@@ -419,7 +419,10 @@ class InferenceOptimizer:
             self._study.invalidate("served_identity_changed")
         return obs
 
-    def report(self, *, projection_submissions=0, text=False):
+    def report(self, *, projection_submissions=0, text=False, include_history=False):
+        """Optionally include offline reference studies alongside application measurements."""
+        if type(include_history) is not bool:
+            raise ValueError("include_history must be boolean")
         # Exclude each query's own neighbors when estimating an adaptive policy on its evidence.
         selected = {}
         fitted_policy = self._economic_policy()
@@ -468,6 +471,9 @@ class InferenceOptimizer:
                           s.failure_category for s in self._served.values() if s.failure_category)),
                       recovery_actions=dict(Counter(a for s in self._served.values() for a in s.recovery_actions)),
                       **economics_report)
+        if include_history:
+            report["history"] = history_report(
+                self.bundled_evidence, self.reference, self.catalog, self._recovery_paths)
         return format_report(report) if text else report
 
     def export_evidence(self):
