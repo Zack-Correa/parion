@@ -8,7 +8,7 @@ Each row compares the executable balanced policy, with zero authorized expected 
 
 | Population | Calls | Accepted ref → SDK | Loss / gain | Model / effort changed | Total USD ref → SDK | Cumulative s ref → SDK | Net time |
 |---|---|---|---|---|---|---|---|
-| Maintenance | 1086 | 926 → 953 | 28 / 55 | 0 / 446 | 3.04467–3.10963 → 2.53062–2.59558 | 7,262.59 → 5,711.31 | -21.36% |
+| Maintenance | 1086 | 926 → 955 | 27 / 56 | 0 / 441 | 3.04467–3.10963 → 2.53419–2.59916 | 7,262.59 → 5,719.78 | -21.24% |
 | Exact output | 21 | 21 → 21 | 0 / 0 | 0 / 21 | 0.05686 → 0.05690 | 110.50 → 104.32 | -5.60% |
 | Graded software | 56 | 48 → 47 | 1 / 0 | 0 / 56 | 0.19353 → 0.12416 | 636.32 → 279.03 | -56.15% |
 | Python patches | 12 | 11 → 11 | 0 / 0 | 0 / 0 | 0.10594 → 0.10594 | 467.11 → 467.12 | +0.00% |
@@ -20,10 +20,10 @@ A loss is a task passed only by the reference. A gain is a task passed only by P
 
 | Population | USD per accepted ref → SDK | Median s ref → SDK | P95 s ref → SDK | Seconds / acceptance ref → SDK | Acceptance Δ pp | Decision p95 µs |
 |---|---|---|---|---|---|---|
-| Maintenance | 0.003288–0.003358 → 0.002655–0.002724 | 5.57 → 4.69 | 14.81 → 9.85 | 7.84 → 5.99 | +2.49 | 666 |
-| Exact output | 0.002708 → 0.002710 | 5.09 → 4.80 | 7.45 → 6.80 | 5.26 → 4.97 | +0.00 | 166 |
+| Maintenance | 0.003288–0.003358 → 0.002654–0.002722 | 5.57 → 4.71 | 14.81 → 9.93 | 7.84 → 5.99 | +2.67 | 691 |
+| Exact output | 0.002708 → 0.002710 | 5.09 → 4.80 | 7.45 → 6.80 | 5.26 → 4.97 | +0.00 | 174 |
 | Graded software | 0.004032 → 0.002642 | 5.75 → 3.53 | 34.11 → 13.27 | 13.26 → 5.94 | -1.79 | 1758 |
-| Python patches | 0.009631 → 0.009631 | 19.70 → 19.70 | 127.56 → 127.56 | 42.46 → 42.47 | +0.00 | 592 |
+| Python patches | 0.009631 → 0.009631 | 19.70 → 19.70 | 127.56 → 127.56 | 42.46 → 42.47 | +0.00 | 600 |
 | Heterogeneous catalog | 0.002296 → 0.002296 | 2.10 → 2.10 | 30.99 → 30.99 | 7.44 → 7.44 | +0.00 | 423 |
 | Domain questions | 0.001419 → 0.001419 | 1.37 → 1.37 | 1.89 → 1.89 | 4.32 → 4.32 | +0.00 | 271 |
 | Catalog, group-excluded | 0.002048 → 0.002015 | 1.87 → 1.51 | 16.86 → 16.86 | 6.67 → 6.75 | -3.33 | 423 |
@@ -34,10 +34,10 @@ Seconds per acceptance divides total elapsed time over all attempts by accepted 
 
 | Population | Time saved, s | Spend saved, USD | Spend Δ vs reference | Changes | Realized utility gain, USD equivalent |
 |---|---|---|---|---|---|
-| Maintenance | +1428.43 | +0.47334 | -16.88% to -16.53% | 411 | +0.8833 |
-| Exact output | +294.59 | -0.00197 | +0.07% | 1000 | +0.0569 |
+| Maintenance | +1420.63 | +0.47005 | -16.77% to -16.42% | 406 | +0.8877 |
+| Exact output | +294.58 | -0.00197 | +0.07% | 1000 | +0.0569 |
 | Graded software | +6380.15 | +1.23882 | -35.85% | 1000 | +2.4256 |
-| Python patches | -0.45 | +0.00000 | -0.00% | 0 | -0.0001 |
+| Python patches | -0.47 | +0.00000 | -0.00% | 0 | -0.0001 |
 | Heterogeneous catalog | -0.36 | +0.00000 | -0.00% | 0 | -0.0001 |
 | Domain questions | -0.20 | +0.00000 | -0.00% | 0 | -0.0000 |
 | Catalog, group-excluded | +153.92 | +0.09597 | -5.41% | 600 | -0.0399 |
@@ -46,7 +46,7 @@ Utility uses the default $0.0002 per second and $0.005 for an accepted result. I
 
 | Population | Changed | Lower spend | Shorter time | Both | Faster at extra cost | Favorable single-dimension trade-offs¹ | Negative realized utility |
 |---|---|---|---|---|---|---|---|
-| Maintenance | 446 | 437 | 412 | 411 | 0 | 22 | 40 |
+| Maintenance | 441 | 432 | 408 | 407 | 0 | 21 | 39 |
 | Exact output | 21 | 11 | 14 | 9 | 3 | 2 | 8 |
 | Graded software | 56 | 55 | 55 | 55 | 0 | 0 | 1 |
 | Python patches | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -66,6 +66,8 @@ Utility uses the default $0.0002 per second and $0.005 for an accepted result. I
 
 - **Catalog, group-excluded.** Pool the original 14 registration and 16 evaluation prompts, then exclude one entire task category before fitting identity bindings, local signals and paired risk. The same SDK, prices, risk tolerances and baseline were used. The 18 changed requests were all non-code tasks. The 12 implementation requests kept the reference. This sensitivity analysis was added after inspecting the original split and overlaps its cases. Do not pool their counts. Lower cost and elapsed time came with one fewer acceptance. The ex-post default utility difference was about −$0.0012 across all 30 requests.
 - **Domain questions.** Business, economics and mathematics, four test questions per domain. The host registered two stable configurations using the original twelve calibration questions. The reference was the larger available model at provider-default reasoning. Paired outcomes came from the original grade records. The six science smoke questions did not enter registration or evaluation. This assesses routing with domain-local observations, not unmeasured cross-domain transfer.
+
+On maintenance, a paired percentile bootstrap resampling the 513 groups 3,000 times (seed 42) gave a descriptive 95% interval of +1.04 to +4.47 percentage points for the acceptance difference. This conditions on the observed predictions and omits model-fitting and design-selection uncertainty. The smaller populations are reported as observed counts.
 
 Earlier studies informed the architecture and policy, including previously held-out examples. These retrospective evaluations isolate fitted coefficients or host registration rows as described. They are not independent prospective tests of the product design.
 
@@ -94,8 +96,8 @@ Fixed alternatives can match or beat the SDK. In particular a constant effort re
 
 | Population / task | Calls | Switches | Accepted ref → SDK | Lost / gained | Spend saved USD | Seconds saved |
 |---|---|---|---|---|---|---|
-| Maintenance / regression | 551 | 0 | 497 → 497 | 0 / 0 | +0.00000 | -0.28 |
-| Maintenance / repair | 535 | 446 | 429 → 456 | 28 / 55 | +0.51405 | +1551.55 |
+| Maintenance / regression | 551 | 0 | 497 → 497 | 0 / 0 | +0.00000 | -0.29 |
+| Maintenance / repair | 535 | 441 | 429 → 458 | 27 / 56 | +0.51048 | +1543.09 |
 | Exact output / code trace | 4 | 4 | 4 → 4 | 0 / 0 | +0.00118 | +1.42 |
 | Exact output / dependencies | 4 | 4 | 4 → 4 | 0 / 0 | -0.00219 | -0.98 |
 | Exact output / events | 3 | 3 | 3 → 3 | 0 / 0 | +0.00226 | +0.26 |
@@ -125,9 +127,9 @@ Fixed alternatives can match or beat the SDK. In particular a constant effort re
 
 ## Final distributed resource and workflow evidence
 
-Direct inspection of the installed final resource on the original maintenance prompts selected Low on 445 repairs, Medium on one and High on 89. It retained High on all 551 regression fixtures. It selected Sol Low on all 12 original Python patch prompts and 24 exact-output prompts. These are in-sample selection counts. For example, both project-excluded Python fits kept Sol High on every evaluation request.
+Direct inspection of the installed final resource on the original maintenance prompts selected Low on 440 repairs, Medium on one and High on 94. It retained High on all 551 regression fixtures. It selected Sol Low on all 12 original Python patch prompts and 24 exact-output prompts. These are in-sample selection counts. For example, both project-excluded Python fits kept Sol High on every evaluation request.
 
-On 350 local calls across seven ordinary prompts and three configurations, median / p95 feature extraction took 13.1 / 14.8 µs. Full local choice including features took 144.4 / 150.4 µs. With SQLite reservation, a recording client and settlement the same host took 2.02 / 2.25 ms. These are single-host observations. No classifier model or embedding service ran.
+On 350 local calls across seven ordinary prompts and three configurations, median / p95 feature extraction took 14.1 / 17.1 µs. Full local choice including features took 145.1 / 160.9 µs. With SQLite reservation, a recording client and settlement the same host took 2.07 / 2.32 ms. These are single-host observations. No classifier model or embedding service ran.
 
 The installed workflow harness dispatched model and effort changes, retained a warm configuration, and billed an explicit failed attempt and follow-up separately. It used simulated provider responses. Historical single-turn counterfactuals cannot determine the subsequent conversation after a different model responds. End-to-end workflow quality, elapsed time, cache hit rates and recovery benefit on live agents remain unmeasured. No prospective provider call was made. [Installed acceptance scenarios](GENERALIST_ACCEPTANCE.md)
 

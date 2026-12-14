@@ -27,8 +27,8 @@ The standard archive inspection compares the wheel and source archive byte-for-b
 
 | Installed verification | Result |
 | --- | --- |
-| Core wheel and sdist on CPython 3.11.15, 3.12.13, 3.13.7 and 3.14.4 | Eight clean environments. Each discovered 216 tests, passed 214 and skipped the two optional HTTP checks. |
-| Wheel with HTTP and OpenAI extras on CPython 3.12.13 | All 216 passed. |
+| Core wheel and sdist on CPython 3.11.15, 3.12.13, 3.13.7 and 3.14.4 | Eight clean environments. Each discovered 217 tests, passed 215 and skipped the two optional HTTP checks. |
+| Wheel with HTTP and OpenAI extras on CPython 3.12.13 | All 217 passed. |
 | Generalist A–J and live-example CLI startup | Passed from all nine installations, with socket access disabled. Thirty recording-client dispatches per acceptance run. |
 | Actual async client serialization | OpenAI 2.54.0 and Anthropic 2.20.0 serialized two requests to in-process HTTP transports. Models, native reasoning, input, responses and settlement were checked. |
 | Historical sources | 58 primary and 11 supplemental inputs matched their recovered digests. |

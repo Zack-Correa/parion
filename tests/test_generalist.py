@@ -192,6 +192,21 @@ class GeneralistTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(choice.estimates["alt"].evidence, "declared_peer_with_pooled_time")
         self.assertEqual(choice.profile.id, "alt")
 
+    def test_ambiguous_terms_do_not_activate_maintenance_evidence(self):
+        cfg = InferenceConfig("openai", "gpt-5.6-luna", "reasoning.effort", "high")
+        profile = replace(
+            self.ref.profile, revision=cfg.deployment, execution=cfg, max_output_tokens=1600
+        )
+        app = GeneralistEngine(
+            [Deployment(profile, self.adapter)], reference="ref", max_output_tokens=1600
+        )
+        for prompt in (
+            "How do we fix the bug in our marketing pitch?",
+            "Explain a regression test of housing prices.",
+        ):
+            d = app.decide(prompt, self.state, budget=99999)
+            self.assertEqual(d.estimates["ref"].evidence, "insufficient_configuration_evidence")
+
     def test_adaptive_thinking_preserves_structured_format(self):
         adapter = replace(
             self.adapter,

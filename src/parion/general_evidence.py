@@ -94,7 +94,12 @@ def _specialized(profile, call, req, limit, panels):
     ):
         return None
     text = call.prompt.lower()
-    if re.search(r"\b(regression (?:fixture|test)|expected[- ]value|fixture inputs)\b", text):
+    code_context = req.language or re.search(
+        r"\b(code|source|function|module|implementation|query|xpath|fixture inputs)\b", text
+    )
+    if not code_context:
+        return None
+    if re.search(r"\b(regression fixture|fixture inputs|expected[- ]value.{0,40}fixture)\b", text):
         kind = "regression"
     elif "construction" in req.axes and re.search(r"\b(fix|repair|bug|corrected|maintenance)\b", text):
         kind = "repair"
