@@ -84,6 +84,9 @@ def _cohort(kind, request, language):
             if instruction.startswith("return " + marker):
                 language = name
                 break
+    if isinstance(language, str):
+        language = {"python": "Python", "javascript": "JavaScript", "sqlite": "SQLite",
+                    "xpath": "XPath"}.get(language.casefold(), language)
     return key if language is None else key + "/" + language
 
 
@@ -100,20 +103,21 @@ def _choose(rows, profiles, prefs):
     baseline = _price(reference, profiles["high"], prefs)
     if baseline is None:
         return "high", "incomplete_tariff"
+    premium = 0 if prefs.preference == "savings" else prefs.max_extra_microusd
     points = {}
     for arm, profile in profiles.items():
         row = rows[arm]
         price = _price(row, profile, prefs)
         if (price is None or row["loss_upper"] > prefs.max_net_loss or
-                row["gross_upper"] > prefs.max_individual_loss or price > baseline + prefs.max_extra_microusd):
+                row["gross_upper"] > prefs.max_individual_loss or price > baseline + premium):
             continue
         points[arm] = (1-row["ok"], price, row["seconds"])
     def dominates(left, right):
         return left != right and all(x <= y for x,y in zip(left,right))
     frontier = [a for a,p in points.items() if not any(dominates(q,p) for q in points.values())]
     def disutility(arm):
-        failure, price, _ = points[arm]
-        return price + prefs.time_value * rows[arm]["penalized_seconds"] + 5000 * failure
+        failure, price, seconds = points[arm]
+        return price + prefs.time_value * seconds + 5000 * failure
     winner = min(frontier, key=lambda a:(disutility(a), a!="high", a))
     # An alternative must pay for a one-millisecond planning allowance and a small
     # absolute margin. Keep the reference in the comparison even when dominated.

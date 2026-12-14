@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "parion"
 version = "0.2.0"
-description = "Host-driven inference optimization with calibration, validation and bounded recovery"
+description = "Local model and reasoning selection for budgeted agent workflows"
 readme = "docs/package-index.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
@@ -44,4 +44,4 @@ where = ["src"]
 include = ["parion"]
 
 [tool.setuptools.package-data]
-parion = ["data/base-evidence-v1.json", "data/knowledge-v2.json", "data/observations-v2.json.gz", "data/maintenance-v1.json.gz", "data/utility-v1.json"]
+parion = ["data/base-evidence-v1.json", "data/knowledge-v2.json", "data/observations-v2.json.gz", "data/maintenance-v1.json.gz", "data/utility-v1.json", "data/generalist-v1.json"]

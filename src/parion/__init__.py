@@ -1,4 +1,6 @@
 """Local-first capability and task based model routing."""
+from .generalist import Deployment, GeneralistEngine, IdentityMismatch, PairedRisk, Preferences, Session, Signal
+from .transports import Invocation, NativeAdapter, Prepared, Unsupported
 from .optimizer import InferenceOptimizer, OptimizationDecision
 from .serving import ServingReceipt, serve_budgeted, serve_maintenance_response
 from .utility import UtilityPreferences
@@ -13,6 +15,8 @@ from .routing import (RoutingSession, BrainstormSession, Classifier, Decision, J
                       Request, Router, TurnDecision)
 
 __all__ = [
+    "Deployment", "GeneralistEngine", "IdentityMismatch", "PairedRisk", "Preferences", "Session", "Signal",
+    "Invocation", "NativeAdapter", "Prepared", "Unsupported",
     "InferenceOptimizer", "OptimizationDecision", "OptimizationPolicy", "UtilityPreferences", "Outcome",
     "Workload", "CalibrationReceipt", "CalibrationResult", "ServingReceipt", "serve_budgeted", "serve_maintenance_response",
     "InferenceConfig", "Embedding", "FlowAssessment", "FlowCase", "FlowPolicy",

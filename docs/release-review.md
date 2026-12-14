@@ -1,4 +1,6 @@
-# Independent review of Parion 0.2.0
+# Historical review of the specialized RC4 selector
+
+The measurements and decision rule below describe the reviewed RC4 implementation. The generalist branch uses a revised raw-time utility and a separate serving API. [Current product results](PRODUCT_RESULTS.md)
 
 The release packages the RC4 decision engine and resources. The primary product comparison is the consumer's premium fixed configuration, chosen before seeing a task's result. For the supported maintenance workload this is the requested model `gpt-5.6-luna` at High. The SDK can change reasoning effort on this model without asking the consumer to run a calibration study. Cross-model qualification in the general SDK uses separate evidence.
 
