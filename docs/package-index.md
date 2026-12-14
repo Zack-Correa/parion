@@ -15,6 +15,6 @@ answer = receipt.value
 
 Use Python 3.11–3.14. The core has no mandatory runtime dependencies. The source distribution includes a complete two-provider integration, an offline seven-stage agent example and reports distinguishing historical effectiveness from mock execution.
 
-In a historical single-turn software replay, changing reasoning effort reduced cumulative time on 56 tasks from about 636 to 279 seconds, with 47 accepted results versus 48 on High. A separate heterogeneous catalog replay preserved its flagship reference on all 16 test requests. Live workflow savings remain unestablished.
+In a historical single-turn software replay, changing reasoning effort reduced cumulative time on 56 tasks from about 636 to 279 seconds, with 47 accepted results versus 48 on High. On a heterogeneous catalog, the original split preserved its flagship on all 16 test requests. Holding out entire task categories instead changed models on 18 of 30 tasks and accepted one fewer result overall. Live workflow savings remain unestablished.
 
 [Project and source](https://github.com/Zack-Correa/parion)

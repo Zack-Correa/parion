@@ -26,7 +26,7 @@ class UtilityPreferences:
     preference: str = "balanced"
     max_net_loss: float = 0.02
     max_individual_loss: float = 0.06
-    max_extra_microusd: int = 1000
+    max_extra_microusd: int = 0
     time_value_microusd_per_second: int | None = None
     cache_write_price: int | None = None
 
@@ -42,6 +42,8 @@ class UtilityPreferences:
 
     @property
     def time_value(self):
+        if self.preference == "savings":
+            return 0
         if self.time_value_microusd_per_second is not None:
             return self.time_value_microusd_per_second
         return _TIME_VALUE[self.preference]

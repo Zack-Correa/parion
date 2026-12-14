@@ -1,5 +1,11 @@
 # Changelog
 
+## Generalist implementation under review
+
+- Route ordinary requests through a heterogeneous catalog with packaged historical evidence, optional host observations and a transactional budget. [Consumer quickstart](docs/CONSUMER_QUICKSTART.md)
+- Apply explicit expected-premium authorization in both the generalist API and the maintenance utility policy. The maintenance path uses raw elapsed time and recognizes lowercase language names.
+- Report the actual installed decision surface, grouped historical results and native client checks. [Product results](docs/PRODUCT_RESULTS.md)
+
 ## 0.2.0
 
 - Adds an opt-in pretrained maintenance policy for the supported model, efforts and workload. The Responses adapter executes its choice under a budget reservation.

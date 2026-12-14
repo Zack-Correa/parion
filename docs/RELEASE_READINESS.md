@@ -4,7 +4,7 @@
 
 ## Review scope
 
-The additive generalist API contains local requirements extraction, historical nearest-neighbor estimates, host and family evidence, transferable compute roles, paired risk, utility selection, native request preparation and durable budgeted dispatch. The archived maintenance API now normalizes language names, enforces a zero expected premium in savings mode and uses raw elapsed time when failure already carries a separate penalty. Its Python signatures are preserved. The review branch is based on the previous reviewed implementation and retains its distribution version solely for compatibility testing.
+The additive generalist API contains local requirements extraction, historical nearest-neighbor estimates, host and family evidence, transferable compute roles, paired risk, utility selection, native request preparation and durable budgeted dispatch. The archived maintenance API now normalizes language names, defaults to a zero expected premium and enforces it in savings mode and uses raw elapsed time when failure already carries a separate penalty. Its Python signatures are preserved. The review branch is based on the previous reviewed implementation and retains its distribution version solely for compatibility testing.
 
 The complete consumer path, installed acceptance scenarios and numerical results are available separately. [Quickstart](CONSUMER_QUICKSTART.md) · [Decision engine](DECISION_ENGINE.md) · [Acceptance](GENERALIST_ACCEPTANCE.md) · [Product results](PRODUCT_RESULTS.md)
 
@@ -37,7 +37,7 @@ The handoff contains the final archive hashes. Third-party provider availability
 
 ## Remaining blockers and limitations
 
-- **Cross-model benefit.** Grouped Python patches and the registered heterogeneous catalog showed zero measured cross-model changes. Packaged roles also preferred effort changes in the graded software population. The integration harness proves execution and routing, but does not establish a cross-provider production gain.
+- **Cross-model benefit.** The original catalog split preserved the flagship on 16/16. A second historical evaluation held out entire task categories. Parion switched models on 18/30, cut illustrative cost by 5.41%, lost two flagship successes and gained one. Realized utility under the default failure valuation was slightly negative. A net benefit for a live heterogeneous agent remains unestablished.
 - **End-to-end workflow benefit.** Real comparable trajectories following different intermediate responses are unavailable for this release. Cache, session affinity and failure handling have software coverage. Critical-path latency and eventual workflow success remain open.
 - **Transfer.** Cross-domain use depends on the local representation, the consumer’s role and peer attestations, and their workload contract. Neither a family match nor a nearest neighbor proves local quality. The default risk allowances are operational, not universal confidence guarantees.
 - **Host responsibilities.** The host must enforce the complete token/fee envelope, own provider clients and credentials, disable implicit retries, attest model aliases, persist its transcript and reconcile unknown charges. Streaming and other native formats need receipt-aware host adapters. A live integration should verify these conditions on its actual deployments.

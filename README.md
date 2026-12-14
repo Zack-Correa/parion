@@ -30,8 +30,9 @@ With only the packaged research and host-declared compute roles, a separate run 
 | 56 single-turn software changes, larger model on High | 48 → 47 | 636 s → 279 s | 0. Parion changed effort on 56. |
 | 21 exact-output tasks, Sol High | 21 → 21 | 111 s → 104 s | 0. Parion changed effort on 21. |
 | 16 tasks, 18 compatible catalog entries, flagship provider default | 14 → 14 | 104 s → 104 s | 0 |
+| Same catalog, 30 tasks with entire task categories held out | 26 → 25 | 173 s → 169 s | 18 |
 
-The first comparison saved time and lost one result the reference passed. In the second, realized illustrative spend rose slightly. The heterogeneous catalog replay did not establish a cross-model saving. The product report also includes the Python patch and maintenance populations, fixed alternatives, individual losses and gains, spend per accepted result and the final packaged decision surface. [Read the measurements and limits](docs/PRODUCT_RESULTS.md)
+The first comparison saved time and lost one result the reference passed. In the second, realized illustrative spend rose slightly. In the category-held-out replay, cross-model routing cut illustrative spend by 5.41%. It lost two results the flagship accepted and gained one elsewhere. At the default value assigned to a failed result, overall utility on those 30 tasks was slightly lower. The two catalog evaluations share tasks. The product report also includes the Python patch and maintenance populations, fixed alternatives, individual losses and gains, spend per accepted result and the final packaged decision surface. [Read the measurements and limits](docs/PRODUCT_RESULTS.md)
 
 **Historical maintenance benchmark.** The earlier specialized selector projected **7 minutes 10 seconds of cumulative execution time saved per 1,000 comparable calls** against the same model on High. This estimate came from a grouped single-turn replay with fold-specific resources. It applies to that selector and population. [Historical replay](docs/release-review.md)
 

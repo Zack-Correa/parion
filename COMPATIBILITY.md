@@ -2,6 +2,10 @@
 
 Parion 0.2.0 targets CPython 3.11–3.14. Its base runtime uses the standard library. SQLite supports a local catalog and a transactional single-host ledger. Optional extras supply HTTP or OpenAI clients. Applications can use their existing inference transports.
 
+### Generalist review branch
+
+Existing routing and budget entry points remain available. Opt into the new behavior by constructing a GeneralistEngine. The maintenance policy now defaults to a zero expected premium. To reproduce an explicitly authorized historical premium, pass max_extra_microusd to UtilityPreferences. Savings always permits zero. Check saved plans against the preferences explicitly intended for the deployment.
+
 ### Upgrading from 0.1.0
 
 Existing constructors and calls can omit the new keyword arguments. To adopt the pretrained maintenance policy, pass `pretrained=UtilityPreferences(...)`, declare the workload kind and supply the matching catalog and tariffs. Choose either this contract or an explicit `OptimizationPolicy` at construction. `use_bundled_evidence=False` disables matching against the packaged evidence.

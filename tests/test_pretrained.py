@@ -27,12 +27,13 @@ def app(**kwargs):
 class UtilityTests(unittest.IsolatedAsyncioTestCase):
     request = Request("Maintenance ticket: unique ids\nCurrent implementation:\nreturn [id, id]",
                       input_tokens=999, max_output_tokens=1600)
-    prefs = UtilityPreferences(cache_write_price=1000000)
+    prefs = UtilityPreferences(cache_write_price=1000000, max_extra_microusd=1000)
 
     def test_paid_speed_and_preference(self):
         rows = {a:dict(ok=.9,loss_upper=0,gross_upper=0,seconds=s,penalized_seconds=s,
                        mean_tokens=[c,0,0,0]) for a,s,c in (("high",10,1000),("medium",2,2000))}
         profiles = {a:profile(a) for a in rows}
+        self.assertEqual(_choose(rows, profiles, UtilityPreferences())[0], "high")
         for mode,winner in (("balanced","medium"),("speed","medium"),("savings","high")):
             self.assertEqual(_choose(rows,profiles,replace(self.prefs,preference=mode))[0],winner)
         for constraint in ({"max_extra_microusd":999}, {"time_value_microusd_per_second":100}):
