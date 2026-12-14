@@ -13,7 +13,7 @@ from .knowledge import _read
 from .optimization_policy import _improves, _winner
 from .profiles import integer
 
-_DIGEST = "0a05c704101ba3277116ea7a12881531bdeb2c48449256bd7bacd767d3869d18"
+_DIGEST = "38531d6137d5babeff0aa432ca1ff1a0ea938c13f075117d8181d6c9f0d03483"
 _POPULATIONS = {"software_maintenance": "development", "maintenance_repair": "maintenance_repair",
                 "regression_fixture": "regression_fixture"}
 _ARMS = ("high", "medium", "low")
