@@ -1,14 +1,57 @@
-![Parion — Intelligence, without excess. The right model. The right effort.](docs/assets/hero.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/parion-wordmark-dark.svg">
+  <img src="docs/assets/parion-wordmark-light.svg" width="240" alt="Parion">
+</picture>
 
 # Parion
 
-**Evidence-driven model and reasoning-effort optimization for AI applications.**
-
-Parion compares inference configurations against the premium setting your application normally uses. You supply available profiles, prices and a budget. The SDK selects locally. Your executor runs the selected configuration.
+Parion is an inference optimization SDK for applications that usually run every request on a premium configuration. Supply your reference, available profiles, prices and budget. For supported single-turn maintenance tasks, the opt-in pretrained engine uses historical evidence to select and execute a reasoning effort from the first call. Initial calibration is optional.
 
 Python 3.11 to 3.14 target · Zero mandatory runtime dependencies · Apache 2.0
 
 [Pretrained quickstart](docs/CONSUMER_QUICKSTART.md) · [Offline calibration example](#five-minute-offline-quickstart) · [Release review and benchmark](docs/release-review.md) · [Integration](#integrate-a-serving-request)
+
+## Less waiting, lower cost and comparable functional acceptance
+
+In a five-fold grouped replay of **1,086 software maintenance tasks across 513 project and ancestry groups**, the installed SDK changed the effort on 215 calls. Compared with running every task at High, Parion saved 467 seconds of cumulative execution time and $0.158 at the illustrative tariffs. The same functional validator accepted 928 Parion results and 926 High results.
+
+| Metric | Always High | Parion, balanced | Change vs High |
+| --- | ---: | ---: | ---: |
+| Total inference cost | $3.045–3.110 | $2.887–2.952 | ~5.1% lower |
+| Cumulative execution time | 7,263 s | 6,795 s | 6.43% less time |
+| Functional acceptance | 85.27% | 85.45% | +0.18 percentage points |
+| Median latency | 5.57 s | 5.33 s | 4.33% lower |
+| p95 latency | 14.81 s | 14.34 s | 3.15% lower |
+
+Five calls had unknown charges. Both policies used High on those same calls, so their charges cancel in the paired saving. Percentages use the unrounded measurements.
+
+![Measured replay across 1,086 tasks. Always High took 7,263 cumulative seconds and Parion took 6,795. Parion used High on 871 calls, Medium on 120 and Low on 95.](docs/assets/maintenance-replay.svg)
+
+### About 7 minutes saved per 1,000 comparable calls
+
+At the same workload mix and tariffs, the replay projects **7 minutes 10 seconds of cumulative time saved**, **$0.146 less spend** and **about 198 calls automatically switched from High** per 1,000 calls. Concurrent requests can overlap, so cumulative time and batch wall-clock time can differ.
+
+Selection ran locally with zero additional classifier inference calls. The selector's measured p95 overhead was **14.5 µs**. The complete local path, including budget reservation and settlement, had a p95 of **2.57 ms** and is included in Parion's execution time.
+
+### Why not simply use Medium?
+
+Fixed Medium was cheaper and faster than Parion in this replay. It matched High's 926 acceptances, but it failed on **85 tasks that High passed** and gained 85 elsewhere. Parion lost **18** and gained **20** against High. That is **79% fewer individual regressions than fixed Medium**, while retaining the cost and time savings over Always High.
+
+![Paired functional outcomes versus Always High. Fixed Medium lost 85 and gained 85, for 926 accepted. Parion lost 18 and gained 20, for 928 accepted.](docs/assets/maintenance-paired-outcomes.svg)
+
+### Optimize for what matters to you
+
+| Preference | How Parion values a second saved |
+| --- | --- |
+| `savings` | $0. Prioritize lower inference cost within the quality contract. |
+| `balanced` | $0.0002. Weigh cost, time and expected quality together. |
+| `speed` | $0.001. Allow a bounded price premium when a faster response is worth it. |
+
+All three presets enforce the configured risk limits and expected premium cap. The default cap is $0.001 per call. Hard request and session budgets apply at dispatch. [Configure your preferences](docs/CONSUMER_QUICKSTART.md)
+
+### Benchmark scope
+
+The replay compared High, Medium and Low on the same requested model, `gpt-5.6-luna`, for single-turn repairs and regression fixtures. Each selection used a model fitted on the other four folds. The 95% group-bootstrap interval for the acceptance difference was **−0.91 to +1.38 percentage points**. These internal estimates support the observed comparison. Production results depend on workload, tariffs and deployment. [Method, comparators and limitations](docs/release-review.md)
 
 ## What works before calibration?
 
@@ -20,14 +63,6 @@ Python 3.11 to 3.14 target · Zero mandatory runtime dependencies · Apache 2.0
 
 The maintenance engine can choose a faster, slightly more expensive effort when its estimated benefit fits the host's preferences and premium limit. Hard request and session budgets still apply. With an unsupported workload or insufficient evidence, the optimizer can preserve the eligible reference. The packaged policy identifies the requested model by name. Transfer to a particular backend revision is uncertain. [Decision rule and evidence](docs/release-review.md) · [Best-effort prior](docs/bundled-evidence.md)
 
-## Synthetic calibration example
-
-![Synthetic example: 60% lower simulated serving cost with medium effort, 12/12 accepted for both medium and high; low accepts only 8/12.](docs/assets/synthetic-results.svg)
-
-In the reproducible offline invoice fixture, medium effort costs 4 simulated micro-USD per accepted invoice versus 10 for high. Both accept all 12 invoices. Low is cheaper, but misses four and exceeds the three-percentage-point quality allowance.
-
-The fixture supplies deterministic synthetic responses and simulated charges. It excludes calibration costs and does not measure or predict live-model savings. [Fixture and arithmetic](PUBLICATION.md).
-
 For scoped maintenance, Parion can prepare a local calibration pair from bundled
 High, Medium and Low observations. The comparison uses the application's premium
 High reference, host tariffs and quality policy. [Maintenance calibration](docs/maintenance-evidence.md)
@@ -35,14 +70,6 @@ High reference, host tariffs and quality policy. [Maintenance calibration](docs/
 For an offline cost and quality comparison, call `optimizer.report(include_history=True)`.
 A matching historical study shows observed paired losses and gains, measured latency,
 and estimated cost per acceptance at your catalog prices. [Reading historical comparisons](docs/bundled-evidence.md)
-
-## Compare models and reasoning settings
-
-![Conceptual quality–cost comparison: a lower-cost candidate and an expensive reference both above the application quality threshold.](docs/assets/inference-frontier.svg)
-
-Depending on the workload, you might be able to use a smaller model or reduce the reasoning effort of your current model. Sometimes the original configuration is still the best choice. Parion tests these alternatives because price, model size and native thinking effort alone cannot establish quality.
-
-[Explore the model × reasoning-effort configuration space](docs/assets/configuration-space.svg). Settings are provider-native; shared labels do not imply equivalent capabilities.
 
 ## How local calibration works
 
@@ -104,13 +131,7 @@ The host supplies an executor that enforces the quote, maps the selected profile
 | Shared serving budget and receipt settlement | Through the ledger-backed serving helper |
 | Workflow overrides, KNN, hybrid estimation and adaptive recovery policies | Experimental, explicit opt-in |
 
-## When does calibration pay back?
-
-![Synthetic cumulative cost comparison: break-even at 32 accepted invoices; at 100, high costs 1,000 and medium including setup costs 592 simulated micro-USD.](docs/assets/break-even.svg)
-
-The fixture calibrates all three settings for 192 simulated micro-USD. At equal accepted output, high costs `10 × N`; medium costs `192 + 4 × N`. Break-even occurs at 32 accepted invoices; at 100, the simulated net reduction is 40.8%.
-
-The projection assumes one calibration and no change in acceptance rates, workload mix or unit charges. It excludes infrastructure and future validation. The serving report separates actual receipts from estimates of what the reference would have cost. [Economics and evidence](PUBLICATION.md).
+The offline invoice example also illustrates when a local calibration pays back its setup cost. [Synthetic fixture and break-even calculation](PUBLICATION.md)
 
 ## Quality and operational limits
 

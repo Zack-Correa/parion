@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="331" viewBox="0 0 720 331" role="img" aria-labelledby="title desc">
+  <title id="title">Time and effort across the grouped replay</title>
+  <desc id="desc">Always High took 7,263 seconds. Parion took 6,795 seconds across 871 High, 120 Medium and 95 Low calls.</desc>
+  <rect x="1" y="1" width="718" height="329" rx="16" fill="#101B25" stroke="#30434D"/>
+  <g font-family="system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+    <text x="32" y="43" fill="#F2F8F7" font-size="28" font-weight="650" text-anchor="start">Cumulative execution time</text>
+    <text x="32" y="75" fill="#C0D1D4" font-size="20" font-weight="500" text-anchor="start">1,086 tasks · five-fold grouped replay</text>
+    <text x="32" y="119" fill="#F2F8F7" font-size="22" font-weight="600" text-anchor="start">Always High</text>
+    <rect x="181" y="102" width="420" height="20" rx="4" fill="#253844"/>
+    <rect x="181" y="102" width="420" height="20" rx="4" fill="#91A8B2"/>
+    <text x="688" y="119" fill="#F2F8F7" font-size="21" font-weight="600" text-anchor="end">7,263 s</text>
+    <text x="32" y="166" fill="#F2F8F7" font-size="22" font-weight="600" text-anchor="start">Parion</text>
+    <rect x="181" y="149" width="420" height="20" rx="4" fill="#253844"/>
+    <rect x="181" y="149" width="392.97" height="20" rx="4" fill="#70E2BD"/>
+    <text x="688" y="166" fill="#F2F8F7" font-size="21" font-weight="600" text-anchor="end">6,795 s</text>
+    <rect x="32" y="195" width="656" height="1" rx="0" fill="#30434D"/>
+    <text x="32" y="230" fill="#C0D1D4" font-size="21" font-weight="550" text-anchor="start">Reasoning effort selected by Parion</text>
+    <rect x="32" y="249" width="526.13" height="20" rx="0" fill="#91A8B2"/>
+    <rect x="558.13" y="249" width="72.49" height="20" rx="0" fill="#70E2BD"/>
+    <rect x="630.62" y="249" width="57.38" height="20" rx="0" fill="#FFC27C"/>
+    <rect x="32" y="292" width="13" height="13" rx="3" fill="#91A8B2"/>
+    <text x="54" y="305" fill="#F2F8F7" font-size="21" font-weight="570" text-anchor="start">High · 871</text>
+    <rect x="283" y="292" width="13" height="13" rx="3" fill="#70E2BD"/>
+    <text x="305" y="305" fill="#F2F8F7" font-size="21" font-weight="570" text-anchor="start">Medium · 120</text>
+    <rect x="531" y="292" width="13" height="13" rx="3" fill="#FFC27C"/>
+    <text x="553" y="305" fill="#F2F8F7" font-size="21" font-weight="570" text-anchor="start">Low · 95</text>
+  </g>
+</svg>
