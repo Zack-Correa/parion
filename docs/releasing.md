@@ -14,14 +14,17 @@ A maintainer authorizes publication of one reviewed commit and version. Every pu
 
 After authorized merge, record the full `main` SHA and confirm the push CI passed on that SHA. Review the changed tree and the two distribution manifests. Start **Publish Parion to PyPI** on `main` only after obtaining publication approval. Enter the reviewed SHA and the exact stable version.
 
-The workflow builds a source archive and a wheel from it. The build checks both with Twine, compares their source payloads to the checkout and records the SHA and SHA-256 checksums in the build summary. Eight Linux/macOS and Python combinations install both files from the same immutable Actions artifact ID. Each installation runs core tests without extras, optional integrations with extras, examples and CLI checks.
+The workflow builds a source archive and a wheel from it. The build checks both with Twine, compares their source payloads to the checkout and records the SHA and SHA-256 checksums in the build summary. Eight Linux/macOS and Python combinations install both files from the same immutable Actions artifact ID. Each installation runs the test suite without extras, the offline examples, and the tests again with extras.
 
 Before environment approval, download that run's distribution bundle, compare its `SOURCE` and `SHA256SUMS` to the summary, and confirm all installation jobs succeeded. From the extracted bundle run `shasum -a 256 -c SHA256SUMS`. The publishing job verifies the source is still the tip of `main` and uses the tested bundle with OIDC. A pre-existing distribution fails the upload. If an upload completes only partially, inspect the package index and reconcile it before any further action.
 
-### Manual handoff for 0.2.0
+## Release candidates
 
-1. When ready for external review, the owner can push just `release/v0.2.0` and open a PR against `main`. Review the release commit, the [scope and evidence](release-review.md), and the CI artifacts. If the branch changes, approve the new SHA and its test results.
-2. After independent approval, manually merge the PR. Record the resulting full `main` SHA, verify its tree against the approved tree, and wait for the required CI on that exact commit. Resolve any tree differences before publishing.
-3. From Actions, manually run **Publish Parion to PyPI** on `main`. Supply `0.2.0` and that exact post-merge SHA. Check the workflow bundle, source and hashes as described above. Approve the `pypi` environment only for the tested artifact ID. Local review hashes identify the local review files. The publishing run records the hashes for its own build.
-4. After a successful upload, install `parion==0.2.0` in a fresh environment, confirm `python -c "from importlib.metadata import version; print(version('parion'))"`, and run `parion-profile --help` and `parion-replay`.
-5. When the owner authorizes the final tag, create an annotated `v0.2.0` at the exact published SHA and push only that tag. The publication workflow is independent of tags. A GitHub release, if desired, is a separate manual action.
+A release candidate is reviewed on GitHub and is not uploaded to PyPI.
+
+1. Push the `release/vX.Y.ZrcN` branch and open a draft pull request against `main`. Wait for `ci-required`.
+2. Create an annotated tag `vX.Y.ZrcN` on the reviewed commit and a GitHub release marked as a pre-release,
+   with the changelog section as notes. Users install it with
+   `pip install "parion @ git+https://github.com/Zack-Correa/parion@vX.Y.ZrcN"`.
+3. Fixes go into the same branch as `rcN+1`. When a candidate is approved, set the final version, merge the
+   pull request, and publish from `main` as described above.

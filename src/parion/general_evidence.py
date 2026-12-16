@@ -4,21 +4,41 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
+import hashlib
+from importlib.resources import files
 import json
 import math
 import re
 from statistics import mean
 
-from .knowledge import _read
 from .profiles import integer, number
 from .requirements import distance
 
 _DIGEST = "8bcbf1809ba424fe3f1b56b2f01cb8a01f09b61ab0e6d1d5c7a250cc9fca1d80"
 
 
+_PANELS_DIGEST = "cad7062747833e0eefd69580c094bfa620eaa75be1dc4ed138ca3df275e04f17"
+
+
+def _read(name, digest):
+    data = files("parion").joinpath("data", name).read_bytes()
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError("bundled evidence checksum mismatch")
+    return data
+
+
 @lru_cache(maxsize=1)
 def knowledge():
     return json.loads(_read("generalist-v1.json", _DIGEST))
+
+
+@lru_cache(maxsize=1)
+def panels():
+    """Packaged single-turn maintenance panels used for scoped transfer."""
+    model = json.loads(_read("utility-v1.json", _PANELS_DIGEST))
+    if model["schema"] != 1:
+        raise ValueError("unsupported panel schema")
+    return model["panels"]
 
 
 @dataclass(frozen=True)

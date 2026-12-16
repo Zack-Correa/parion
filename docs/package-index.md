@@ -1,20 +1,24 @@
 # Parion
 
-Parion is a Python SDK for choosing the model and reasoning setting for each step of an agent workflow. Register your habitual reference, authorized alternative deployments, prices and budget once. Send ordinary requests through the SDK and receive the provider response together with the selection and its evidence.
+Stop paying for reasoning your agent does not need. Parion is a Python SDK that chooses the model and
+reasoning effort for each task of an agent workflow from measured evidence. It keeps the premium configuration
+where the evidence says it matters, switches where a cheaper one delivers the same accepted work, and enforces
+a quality contract and a durable budget on every call.
 
-The decision runs locally. Packaged historical measurements can support a configuration directly or through a host-declared capability relationship. Parion can use optional local observations, keep a warm model, or preserve the reference with an explicit explanation. No initial calibration is required to use the generalist path.
+On 1,176 measured coding-agent workflows, Claude Opus 5.5 at medium effort matched max effort within the
+preregistered margin (96.4% vs 96.9% accepted) at **95% lower cost** and **146 s → 10 s** median model time per
+workflow. In an offline leave-one-project-out replay, Parion discovered that rule by itself and, against
+GPT-6.2 Sol at extra-high effort, routed per task for **40% lower net cost**. These are offline results on
+synthetic tasks; measure on your own workload.
 
 ```python
-decision, receipt, state = await engine.serve(
-    "Review the migration plan for race conditions.",
-    session=state, ledger=ledger, attempt_id=attempt_id,
-)
-print(decision.profile.id, decision.reason)
-answer = receipt.value
+engine = GeneralistEngine(deployments, reference="opus/max", max_output_tokens=64_000,
+                          preferences=Preferences(mode="savings"), contextual=evidence)
+engine.calibrate(lambda case: case.text, decision_cost_microusd=200)
+features = await featurizer.features(task) if engine.needs_features else None
+choice, receipt, session = await engine.serve(task, session=session, ledger=ledger,
+                                              attempt_id=attempt_id, features=features)
 ```
 
-Use Python 3.11–3.14. The core has no mandatory runtime dependencies. The source distribution includes a complete two-provider integration, an offline seven-stage agent example and reports distinguishing historical effectiveness from mock execution.
-
-In a historical single-turn software replay, changing reasoning effort reduced cumulative time on 56 tasks from about 636 to 279 seconds, with 47 accepted results versus 48 on High. On a heterogeneous catalog, the original split preserved its flagship on all 16 test requests. Holding out entire task categories instead changed models on 18 of 30 tasks and accepted one fewer result overall. Live workflow savings remain unestablished.
-
-[Project and source](https://github.com/Zack-Correa/parion)
+Python 3.11–3.14, no required runtime dependencies.
+[Documentation, results and source](https://github.com/Zack-Correa/parion)

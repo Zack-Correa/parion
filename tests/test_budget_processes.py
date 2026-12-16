@@ -7,7 +7,7 @@ from contextlib import closing
 from pathlib import Path
 
 from parion.budget import BudgetBalance, SessionBudgetLedger, TurnConflict
-from parion.routing import PolicyUnsatisfied
+from parion.budget import PolicyUnsatisfied
 
 
 def _worker(path, pipe, operation, attempt, amount):

@@ -1,10 +1,29 @@
 # Changelog
 
-## Generalist implementation under review
+## 0.3.0rc1
 
-- Route ordinary requests through a heterogeneous catalog with packaged historical evidence, optional host observations and a transactional budget. [Consumer quickstart](docs/CONSUMER_QUICKSTART.md)
-- Apply explicit expected-premium authorization in both the generalist API and the maintenance utility policy. The maintenance path uses raw elapsed time and recognizes lowercase language names.
-- Report the actual installed decision surface, grouped historical results and native client checks. [Product results](docs/PRODUCT_RESULTS.md)
+Parion now does one thing: choose the model and reasoning effort for each task of an agent workflow from
+measured evidence, under a quality contract and a durable budget.
+
+- **Contextual evidence.** A versioned questionnaire answered by any System One decision model describes each
+  task. `ContextualEvidence` estimates every configuration from paired workflow outcomes in a local, shrunk or
+  global neighborhood, with cluster-robust bounds and a Student t multiplier for the effective number of
+  clusters. `SystemOneClient` and `DecisionFeaturizer` call the decision model through a host-supplied HTTP
+  client with retries, `Retry-After` and credential refresh. [Contextual evidence](docs/contextual-evidence.md)
+- **Self-calibration.** `GeneralistEngine.calibrate` decides held-out clusters of the evidence with the
+  engine's own gates, utility and per-workflow costs, charges the decision model only to per-task policies,
+  and serves the simplest qualifying policy within one standard error of the best: the reference, one rule
+  for every task, or per-task routing. `engine.needs_features` tells the host when to call the decision model.
+- **Results.** On 1,176 measured workflows, Opus 5.5 medium matched max effort within the 5-point margin at
+  95% lower cost and 146 s → 10 s median model time; in a leave-one-project-out replay Parion discovered that
+  rule by itself (6-point default) and routed per task against Sol extra-high for 40% lower net cost.
+  [Results](docs/results.md)
+- **Smaller surface.** Removed the earlier optimizer, maintenance policy, router, registry, evaluation suites,
+  experimental estimators and command-line tools (no external users). The package has 8 modules and two small
+  data files. [Migration](COMPATIBILITY.md)
+- **Ledger.** Direct tests for reservations, settlement, overruns, two-phase dispatch and cancellation.
+  Existing databases open unchanged.
+- **Documentation.** New README, getting started, decision engine, serving and budget, and results guides.
 
 ## 0.2.0
 

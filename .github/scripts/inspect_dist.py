@@ -44,8 +44,7 @@ with tarfile.open(sdist) as tar:
         files[name] = tar.extractfile(member).read()
     generated = {"PKG-INFO", "setup.cfg"} | {
         f"src/parion.egg-info/{f}" for f in (
-            "PKG-INFO", "SOURCES.txt", "dependency_links.txt", "entry_points.txt",
-            "requires.txt", "top_level.txt")}
+            "PKG-INFO", "SOURCES.txt", "dependency_links.txt", "requires.txt", "top_level.txt")}
     verify_payload(files, {name: name for name in sources}, generated)
     verify_metadata(files["PKG-INFO"])
 
@@ -56,5 +55,5 @@ with zipfile.ZipFile(wheel) as archive:
     expected = {name: "src/" + name for name in modules}
     expected[info + "licenses/LICENSE"] = "LICENSE"
     verify_payload(files, expected, {info + f for f in (
-        "METADATA", "WHEEL", "entry_points.txt", "top_level.txt", "RECORD")})
+        "METADATA", "WHEEL", "top_level.txt", "RECORD")})
     verify_metadata(files[info + "METADATA"])

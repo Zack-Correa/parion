@@ -1,56 +1,114 @@
 ![Parion. The right model and reasoning effort for a request.](docs/assets/hero.svg)
 
-# Choose the model and reasoning effort for each step of your agent
+# Stop paying for reasoning your agent does not need
 
-Give Parion the model you usually run on High, the alternatives your agent may use and a budget. Then send the agent’s ordinary requests through one Python API. Parion can keep the premium configuration for one step and send the next to a faster model or a different reasoning setting. Your application receives the provider’s response and can inspect why Parion made the choice.
+Most teams leave their coding agent on the most expensive model at maximum reasoning effort, because nobody
+knows which tasks can safely run on less. Parion decides that from evidence. It compares every configuration
+you authorize with the premium one you would otherwise always use, keeps the premium where the evidence says
+it matters, and switches where a cheaper configuration delivers the same accepted work.
 
-**No prompt labels or initial calibration required.** Decisions run locally. The SDK uses packaged historical evidence when it applies, can use estimates supplied by your host, and explains when the evidence is too weak to switch.
+It decides **locally**, needs **no prompt labels**, and enforces a **quality contract** and a **hard budget**
+on every call.
 
-```python
-decision, receipt, session = await engine.serve(
-    "Investigate why two workers can claim the same job.",
-    session=session, ledger=ledger, attempt_id=job_attempt_id,
-)
-print(decision.profile.id, decision.reason)
-answer = receipt.value
+## Measured on 1,176 agent workflows
+
+196 new software tasks in 14 projects, each run end to end by a tool-using coding agent on six
+configurations, with acceptance by hidden tests. Same tasks, same agent, same tools for every configuration.
+
+| Instead of always using | Cheaper configuration | Accepted work (95% CI of the difference) | **Cost** | **Model time per workflow** |
+| --- | --- | ---: | ---: | ---: |
+| Claude Opus 5.5, max effort | Opus 5.5, medium effort | 96.4% vs 96.9% (−4.1 to +2.0 pp) | **−95%** | **146 s → 10 s** |
+| GPT-6.2 Sol, extra-high effort | Sol, medium effort | 92.9% vs 94.4% (−4.1 to +1.0 pp) | **−38%** | **9 s → 6 s** |
+
+Both alternatives met the preregistered non-inferiority margin of 5 percentage points. Times are medians of
+gateway time per workflow.
+
+### What Parion chose by itself
+
+In a leave-one-project-out replay of the same workflows, Parion calibrated its own policy on 13 projects and
+decided every task of the 14th. Costs include the decision model that describes each task, priced at a public
+System One list price (about US$ 0.0002 per task).
+
+| Premium | Quality contract | What Parion learned | Accepted work vs premium | **Net cost** | **Mean model time** |
+| --- | --- | --- | ---: | ---: | ---: |
+| Opus 5.5, max | 6 pp (library default) | One rule: Opus medium | −1.5 pp (−5.6 to +1.5) | **−96%** | **232 s → 10 s** |
+| Opus 5.5, max | 5 pp, strict | Keep the premium in 12 of 14 folds | −2.0 pp (−5.6 to 0.0) | −13% | 232 s → 202 s |
+| Sol, extra-high | 5 pp | Per-task routing in 12 of 14 folds | −2.6 pp (−4.6 to −1.0) | **−40%** | 12 s → 10 s |
+
+Parion is not told whether to route per task or to settle on one configuration. It finds out. When one rule
+is as good, it uses one rule and skips the decision model. When the evidence cannot guarantee the contract,
+it keeps the premium. [Full results, method and limits](docs/results.md)
+
+> These are offline results on synthetic, mostly easy tasks, and the method was tuned on the same population.
+> A live, frozen-policy evaluation on new workloads is the next step. Measure on your own workload before
+> relying on these numbers.
+
+## How it works
+
+```text
+measured workflows ──► ContextualEvidence ──► GeneralistEngine.calibrate ──► policy
+(your tasks × configs)    paired outcomes        decides held-out projects     reference | one rule | per task
+                                                  with its own gates
+task ──► decision model (only for per-task policies) ──► features ──► decide / serve ──► provider
 ```
 
-Configure the authorized clients, model revisions, native reasoning settings, prices and token limits once. The examples include a Responses client and a Messages client. [Connect your agent](docs/CONSUMER_QUICKSTART.md) · [Run the offline demo](examples/generalist_acceptance.py)
+1. **Evidence.** Each measured task records, per configuration, whether the work was accepted, what it cost
+   and how long it took. Tasks from the same project are grouped, because they are not independent.
+2. **Calibration.** The engine holds out one project at a time, decides those tasks exactly as it would in
+   production, and scores each decision with what really happened. It compares keeping the premium, one rule
+   for every task, and per-task neighborhoods, and serves the simplest policy that does as well.
+3. **Decision.** For each task, every candidate must clear the quality contract against the premium:
+   a cluster-robust upper bound on the net loss and on individual regressions. Among those that pass, Parion
+   minimizes cost, failure value and, if you value it, time.
+4. **Execution.** The engine reserves the worst-case charge in a durable ledger, dispatches through your
+   own provider client, and settles the real charge.
 
-## What changes during a workflow?
-
-In a seven-step integration test, the same API sent requirements, implementation, test writing and documentation to a compact model. For architecture, debugging and code review it enabled the compact model’s native thinking budget. The test verified every outgoing model, the native parameters and the conversation history. The clients and performance profiles were simulated.
-
-With only the packaged research and host-declared compute roles, a separate run changed **two of those seven prompts** and explained the other five abstentions. Declaring a peer capability group, adding comparable measurements or confirming a reusable session prefix can change a decision. [See all ten acceptance scenarios](docs/GENERALIST_ACCEPTANCE.md)
-
-## What did it save on measured tasks?
-
-| Historical comparison | Accepted, reference → Parion | Cumulative time | Model changes |
-| --- | ---: | ---: | ---: |
-| 56 single-turn software changes, larger model on High | 48 → 47 | 636 s → 279 s | 0. Parion changed effort on 56. |
-| 21 exact-output tasks, Sol High | 21 → 21 | 111 s → 104 s | 0. Parion changed effort on 21. |
-| 16 tasks, 18 compatible catalog entries, flagship provider default | 14 → 14 | 104 s → 104 s | 0 |
-| Same catalog, 30 tasks with entire task categories held out | 26 → 25 | 173 s → 169 s | 18 |
-
-The first comparison saved time and lost one result the reference passed. In the second, realized illustrative spend rose slightly. In the category-held-out replay, cross-model routing cut illustrative spend by 5.41%. It lost two results the flagship accepted and gained one elsewhere. At the default value assigned to a failed result, overall utility on those 30 tasks was slightly lower. The two catalog evaluations share tasks. The product report also includes the Python patch and maintenance populations, fixed alternatives, individual losses and gains, spend per accepted result and the final packaged decision surface. [Read the measurements and limits](docs/PRODUCT_RESULTS.md)
-
-**Historical maintenance benchmark.** The earlier specialized selector projected **7 minutes 10 seconds of cumulative execution time saved per 1,000 comparable calls** against the same model on High. This estimate came from a grouped single-turn replay with fold-specific resources. It applies to that selector and population. [Historical replay](docs/release-review.md)
-
-![Historical maintenance replay comparing Always High with the earlier specialized selector.](docs/assets/maintenance-replay.svg)
-
-## Set the trade-off once
-
-- **Savings** gives elapsed time zero monetary weight and permits zero expected spending premium.
-- **Balanced** values a second at $0.0002 and allows zero expected premium by default.
-- **Speed** values a second at $0.001. Set an explicit per-call premium to authorize a faster, costlier alternative.
-
-All three apply the quality contract, provider permissions and hard spending limits. A decision includes the candidate estimates, excluded configurations and the reserved upper bound. [Utility and evidence](docs/DECISION_ENGINE.md)
-
-## Try the review build
+## Quick start
 
 ```sh
-python -m pip install .
-python examples/generalist_acceptance.py
+python -m pip install "parion @ git+https://github.com/Zack-Correa/parion@v0.3.0rc1"
+python examples/contextual_calibration.py   # offline walk-through, from a source checkout
 ```
 
-The core supports Python 3.11–3.14 with no required third-party runtime dependencies. The earlier calibrated optimizer, maintenance API and durable session ledger remain available. [Consumer quickstart](docs/CONSUMER_QUICKSTART.md) · [Independent review handoff](docs/RELEASE_READINESS.md) · [License](LICENSE)
+```python
+from parion import ContextualEvidence, GeneralistEngine, Preferences
+
+evidence = ContextualEvidence(cases, reference="opus/max", vectors=vectors)
+engine = GeneralistEngine(deployments, reference="opus/max", max_output_tokens=64_000,
+                          preferences=Preferences(mode="savings"), contextual=evidence)
+engine.calibrate(lambda case: case_invocation(case), decision_cost_microusd=200)
+
+features = await featurizer.features(task) if engine.needs_features else None
+choice, receipt, session = await engine.serve(task, session=session, ledger=ledger,
+                                              attempt_id=attempt_id, features=features)
+print(choice.profile.id, choice.reason)
+```
+
+[Getting started](docs/getting-started.md) walks through deployments, adapters, the ledger and sessions.
+
+## Built for production use
+
+- **No required dependencies.** Python 3.11–3.14, standard library only. You bring the HTTP and provider clients.
+- **Provider-neutral.** Native adapters for the Responses and Messages APIs, or your own `prepare`/`execute`.
+  Any decision model that speaks the System One contract can describe tasks; vectors from different models
+  or questionnaire versions are never mixed.
+- **Durable budget.** A SQLite (WAL) ledger reserves the full upper bound before every dispatch, makes each
+  attempt claimable once across processes, records unknown charges as outstanding and freezes a session after
+  a provider overrun.
+- **Explainable.** Every decision returns the estimates, the Pareto frontier, each excluded configuration with
+  all its reasons, the reserved bound and the expected utility gain. Calibration returns every policy's score.
+- **Safe by default.** No evidence, weak evidence or a failed check keeps the premium, with the reason.
+  Billed identities that differ from the selection are quarantined.
+
+## Documentation
+
+| Guide | What it covers |
+| --- | --- |
+| [Getting started](docs/getting-started.md) | Install, configure deployments, decide and serve, sessions |
+| [Contextual evidence](docs/contextual-evidence.md) | Questionnaires, decision models, neighborhoods, calibration, privacy |
+| [Decision engine](docs/decision-engine.md) | Quality gates, utility, preferences, exclusions, cold start |
+| [Serving and budget](docs/serving-and-budget.md) | Ledger, reservations, reconciliation, attempt IDs |
+| [Results](docs/results.md) | Experimental design, all configurations, replay, sensitivity, limits |
+| [Compatibility](COMPATIBILITY.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) | |
+
+Licensed under [Apache 2.0](LICENSE).

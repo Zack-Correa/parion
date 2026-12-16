@@ -1,16 +1,21 @@
 # Contributing to Parion
 
-Use Python 3.11 or later and an isolated environment. From the source tree, install the project and run the tests with the standard library runner.
+Use Python 3.11 or later in an isolated environment.
 
 ```sh
-python -m pip install .
+python -m pip install -e .
 python -m unittest discover -s tests
-python examples/optimizer_quickstart.py
-python examples/optimizer_host.py
+python examples/contextual_calibration.py
+python examples/generalist_acceptance.py
 ```
 
-For a change to selection or accounting, include a small offline fixture that would fail under the previous behavior. State the workload, configuration identity, validator, constraints and expected decision. Use synthetic data or material you have permission to redistribute. Keep credentials, customer content and provider account identifiers out of fixtures.
+For a change to selection, calibration or accounting, add a small offline test that fails under the previous
+behavior, and state the configurations, evidence, preferences and expected decision. Use synthetic data or
+material you may redistribute. Keep credentials, customer content, prompts and provider account identifiers
+out of fixtures.
 
-For evidence or documentation changes, show the numerator, denominator and units for each metric. Attribute projections to their setup and workload assumptions. Verify README commands against an installed copy and include descriptive text alternatives for diagrams. [Evidence conventions](PUBLICATION.md)
+For results or documentation, give the numerator, denominator and unit of every metric, and keep offline
+replay results clearly separate from live measurements.
 
-Explain in the change description what a caller will observe, which tests you ran and which behavior needs a host integration to verify. For sensitive reports, use the security reporting instructions. [Security](SECURITY.md)
+Describe what a caller will observe, which tests you ran, and what still needs a host integration to verify.
+Report vulnerabilities privately: [Security](SECURITY.md).

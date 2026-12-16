@@ -10,8 +10,6 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .profiles import integer, label
-from .routing import (RoutingSession, Judgment, Policy, PolicyUnsatisfied, Request,
-                      Router, TurnDecision, _cost, _eligible)
 
 
 @dataclass(frozen=True)
@@ -23,6 +21,10 @@ class BudgetBalance:
     @property
     def available(self) -> int:
         return self.limit - self.spent - self.reserved
+
+
+class PolicyUnsatisfied(ValueError):
+    """No authorized configuration can serve the request within its limits or the session budget."""
 
 
 class TurnConflict(ValueError):
@@ -151,21 +153,6 @@ class SessionBudgetLedger:
             raise PolicyUnsatisfied("session budget frozen after a provider exceeded its bound")
         return self._balance(db, session_id).available
 
-    def _admit(self, key, maximum):
-        label(key[1], "turn ID")
-        with self._transaction() as db:
-            available = self._spendable(db, key[0])
-            if available < 0:
-                raise PolicyUnsatisfied("session budget overdrawn")
-            hold = min(available, maximum)
-            try:
-                db.execute("""INSERT INTO budget_turns
-                           (session_id, turn_id, state, routing_hold) VALUES (?, ?, 'routing', ?)""",
-                           (*key, hold))
-            except sqlite3.IntegrityError as err:
-                raise TurnConflict("turn ID already used") from err
-            return hold
-
     @staticmethod
     def _turn(db, key):
         row = db.execute("SELECT * FROM budget_turns WHERE session_id = ? AND turn_id = ?",
@@ -173,31 +160,6 @@ class SessionBudgetLedger:
         if row is None:
             raise KeyError("unknown budget turn")
         return row
-
-    def _start_classifier(self, key, bound):
-        with self._transaction() as db:
-            row = self._turn(db, key)
-            if row["state"] != "routing" or row["classifier_bound"] is not None:
-                raise TurnConflict("turn cannot start a classifier")
-            self._spendable(db, key[0])
-            if bound is None or bound > row["routing_hold"]:
-                raise PolicyUnsatisfied("classifier exceeds reservation")
-            db.execute("""UPDATE budget_turns SET classifier_bound = ?
-                          WHERE session_id = ? AND turn_id = ?""", (bound, *key))
-
-    def _publish(self, key, inference_bound):
-        with self._transaction() as db:
-            row = self._turn(db, key)
-            if row["state"] != "routing":
-                raise TurnConflict("turn no longer open for routing")
-            classifier_charge = row["classifier_cost"]
-            if classifier_charge is None:
-                classifier_charge = row["classifier_bound"] or 0
-            if inference_bound is None or classifier_charge + inference_bound > row["routing_hold"]:
-                raise PolicyUnsatisfied("selected route exceeds reservation")
-            db.execute("""UPDATE budget_turns SET state = 'ready', routing_hold = 0,
-                          inference_bound = ? WHERE session_id = ? AND turn_id = ?""",
-                       (inference_bound, *key))
 
     def begin_dispatch(self, session_id: str, turn_id: str) -> None:
         """Atomically claim a published decision before sending it to the provider."""
@@ -271,20 +233,6 @@ class SessionBudgetLedger:
                           WHERE session_id = ? AND turn_id = ?""", (classifier_cost, inference_cost, *key))
 
 
-class _AffordableRouter(Router):
-    """Apply the cost constraint while preserving default (non-policy) task ranking."""
-
-    def _choose(self, models, task, req, policy, source, suggestion=None, charge=0, elapsed=0, *, pinned=None):
-        affordable = tuple(m for m in models if
-                           (bound := _cost(m, req.input_tokens, req.max_output_tokens, upper_bound=True)) is not None
-                           and bound + charge <= policy.max_cost)
-        if not affordable or (pinned is not None and pinned not in affordable):
-            raise PolicyUnsatisfied(f"no affordable route for {task}")
-        if suggestion not in {m.id for m in affordable}:
-            suggestion = None
-        return super()._choose(affordable, task, req, None, source, suggestion, pinned=pinned)
-
-
 async def _ledger_call(operation, *args, on_cancel=None, **kwargs):
     """Finish an in-flight transaction before cancellation cleanup can release its hold."""
     pending = asyncio.create_task(asyncio.to_thread(operation, *args, **kwargs))
@@ -305,63 +253,3 @@ async def _ledger_call(operation, *args, on_cancel=None, **kwargs):
                 continue
         cleanup.result()
         raise
-
-
-class BudgetedRouter:
-    """Reserve classification and inference against one budget for parent and delegated turns."""
-
-    def __init__(self, router: Router, ledger: SessionBudgetLedger):
-        self.router = router
-        self.ledger = ledger
-
-    async def select_turn(self, request: Request, policy: Policy | None = None, *, session_id: str,
-                          turn_id: str, session: RoutingSession | None = None,
-                          subtask: bool = False, adaptive: bool = False,
-                          cache_warm: bool = False) -> TurnDecision:
-        """Publish a route. The host must claim dispatch, enforce bounds, and report usage."""
-        key = (session_id, turn_id)
-        catalog = self.router.catalog
-        models = catalog.models
-        judge = self.router.classifier
-        pinned = session is not None and not subtask and not adaptive
-        if self.router._pinned_flow is not None:
-            pinned = session is not None and session.flow == self.router._pinned_flow and not subtask
-        if pinned:
-            revision = catalog.resolve_revision(session.model_id, session.revision)
-            models = (revision,) if revision is not None else ()
-        bounds = {m.id: _cost(m, request.input_tokens, request.max_output_tokens, upper_bound=True)
-                  for m in models if _eligible(m, request)}
-        maximum = max((b for b in bounds.values() if b is not None), default=0)
-        if judge and not pinned and request.task is None:
-            maximum += judge.max_cost or 0
-        if policy is not None and policy.max_cost is not None:
-            maximum = min(maximum, policy.max_cost)
-        cap = await _ledger_call(self.ledger._admit, key, maximum,
-                                 on_cancel=lambda: self.ledger.release(*key))
-        try:
-            tracked = None
-            if judge is not None and judge.max_cost is not None:
-                async def predict(excerpt, candidates):
-                    await _ledger_call(self.ledger._start_classifier, key, judge.max_cost)
-                    fn = judge.predict
-                    if inspect.iscoroutinefunction(fn) or inspect.iscoroutinefunction(getattr(fn, "__call__", None)):
-                        value = await fn(excerpt, candidates)
-                    else:
-                        value = await asyncio.to_thread(fn, excerpt, candidates)
-                        if inspect.isawaitable(value):
-                            value = await value
-                    if isinstance(value, Judgment) and value.cost_microusd is not None:
-                        await _ledger_call(self.ledger.settle, *key, classifier_cost=value.cost_microusd)
-                    return value
-                tracked = replace(judge, predict=predict)
-            router_type = Router if policy is not None else _AffordableRouter
-            router = router_type(catalog, classifier=tracked)
-            router._pinned_flow = self.router._pinned_flow
-            turn = await router.select_turn(request, replace(policy or Policy(), max_cost=cap),
-                                            session=session, subtask=subtask,
-                                            adaptive=adaptive, cache_warm=cache_warm)
-            await _ledger_call(self.ledger._publish, key, bounds[turn.decision.model_id])
-            return turn
-        except BaseException:
-            await _ledger_call(self.ledger.release, *key)
-            raise

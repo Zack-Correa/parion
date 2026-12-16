@@ -11,13 +11,11 @@ for artifact in "$artifacts"/*.whl "$artifacts"/*.tar.gz; do
     py="$envdir/bin/python"
     "$py" -m pip install "$artifact"
     "$py" "$root/.github/scripts/test_install.py" core
-    "$envdir/bin/parion-profile" --help
-    "$envdir/bin/parion-replay"
-    for example in "$root"/examples/*.py "$root"/examples/release/{minimal,coding_workflow}.py; do
-        "$py" "$example"
+    for example in generalist_acceptance contextual_calibration; do
+        "$py" "$root/examples/$example.py"
     done
+    "$py" "$root/examples/generalist_live.py" --help
     "$py" -m pip install "${artifact}[http,openai]"
     "$py" -m pip check
     "$py" "$root/.github/scripts/test_install.py" extras
-    "$py" "$root/examples/release/validated.py"
 done

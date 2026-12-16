@@ -6,8 +6,9 @@ import json
 from pathlib import Path
 
 from parion import (
-    Catalog,
     Deployment,
+    InferenceConfig,
+    ModelProfile,
     GeneralistEngine,
     NativeAdapter,
     Preferences,
@@ -26,7 +27,10 @@ async def run(settings, prompt, attempt_id, ledger_file):
         clients = {"responses": first.responses.create, "messages": second.messages.create}
         entries = []
         for item in settings["configurations"]:
-            profile = Catalog.from_json(json.dumps({"models": [item["profile"]]})).models[0]
+            fields = dict(item["profile"])
+            if fields.get("execution") is not None:
+                fields["execution"] = InferenceConfig(**fields["execution"])
+            profile = ModelProfile(**fields)
             dialect = item["dialect"]
 
             def receipt(response, p):

@@ -4,6 +4,6 @@ To report a suspected vulnerability, use the [GitHub private vulnerability repor
 
 ## Trust boundaries
 
-The host controls credentials, provider transport, allowed tools, deadlines, side effects and authoritative billing. Pass only trusted validators, executors and profiling plugins. Keep plans, evidence packs, registries and SQLite ledgers in application-controlled storage. A workload ID, embedding or receipt can be sensitive even when a prompt is absent. A matching fingerprint describes compatibility; it does not authenticate the producer.
+The host controls credentials, provider transport, allowed tools, deadlines, side effects and authoritative billing. Pass only trusted adapters and decision-model clients. Keep evidence, feature vectors and SQLite ledgers in application-controlled storage. Task texts, feature vectors and receipts can be sensitive. The decision model receives task text: send only what you are allowed to share with that provider. A matching fingerprint describes compatibility; it does not authenticate the producer.
 
-A shared budget depends on a conservative enforceable quote, one durable attempt identity and the same ledger for workers sharing a purse. After an uncertain dispatch, reconcile against the provider's records. Repeating a side-effecting action requires host authorization and idempotency guarantees. [Serving and reconciliation](docs/serving.md)
+A shared budget depends on a conservative enforceable quote, one durable attempt identity and the same ledger for workers sharing a purse. After an uncertain dispatch, reconcile against the provider's records. Repeating a side-effecting action requires host authorization and idempotency guarantees. [Serving and budget](docs/serving-and-budget.md)

@@ -7,7 +7,17 @@ from copy import deepcopy
 from dataclasses import dataclass, field, replace
 
 from .profiles import ModelProfile, integer, labels
-from .serving import ServingReceipt
+
+
+@dataclass(frozen=True)
+class ServingReceipt:
+    """What the provider returned and charged for one dispatch."""
+
+    value: object
+    cost_microusd: int | None
+    actual_config: tuple[str, str] | None = None
+    # True when the provider stopped at the output cap; None when not reported.
+    output_exhausted: bool | None = None
 
 
 class Unsupported(ValueError):

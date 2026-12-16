@@ -6,14 +6,12 @@ import math
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 
-from .utility import _resource as maintenance_panels
-from .budget import _ledger_call
-from .general_evidence import Signal, estimate, knowledge, neighborhood
-from .profiles import ModelProfile, integer, label, number
+from .budget import PolicyUnsatisfied, _ledger_call
+from .contextual import DEFAULT_NEIGHBORHOODS, ContextualEvidence, Neighborhood, _cluster_mean_var, _multiplier
+from .general_evidence import Signal, estimate, knowledge, neighborhood, panels
+from .profiles import ModelProfile, _cost, _fits, integer, label, number
 from .requirements import represent
-from .routing import PolicyUnsatisfied, Request, _cost, _eligible
-from .serving import ServingReceipt
-from .transports import Invocation, Prepared, Unsupported
+from .transports import Invocation, Prepared, ServingReceipt, Unsupported
 
 
 @dataclass(frozen=True)
@@ -149,6 +147,41 @@ class Choice:
     warnings: tuple = ()
 
 
+@dataclass(frozen=True)
+class PolicyScore:
+    """How one candidate policy did when the engine decided held-out clusters of the evidence."""
+
+    acceptance: float            # realized acceptance of the policy's choices
+    reference_acceptance: float  # realized acceptance of the reference on the same tasks
+    net_upper: float             # upper bound of the realized net loss against the reference
+    gross_upper: float           # upper bound of the realized individual loss
+    cost_per_workflow: float     # micro-USD: realized charges plus the decision model when it is used
+    seconds_per_workflow: float
+    loss: float                  # the engine's own utility loss: cost + failure value + time value
+    loss_gap_se: float           # standard error of this policy's paired loss gap to the best qualifying one
+    passed: bool                 # within max_net_loss and max_individual_loss
+    scored: int                  # held-out tasks with an outcome for the chosen configuration
+    skipped: int
+
+
+@dataclass(frozen=True)
+class ContextualCalibration:
+    """The policy the engine serves with contextual evidence. ``neighborhood=None`` keeps the reference."""
+
+    neighborhood: Neighborhood | None
+    scores: MappingProxyType     # policy name ("reference", "global", "k=20", ...) -> PolicyScore
+    decision_cost_microusd: int
+    decision_seconds: float
+
+    @property
+    def needs_features(self):
+        return self.neighborhood is not None and self.neighborhood.local
+
+    @property
+    def policy(self):
+        return "reference" if self.neighborhood is None else self.neighborhood.name
+
+
 class IdentityMismatch(ValueError):
     """The bill was reconciled, but the returned execution identity differed."""
 
@@ -163,6 +196,7 @@ class GeneralistEngine:
         preferences=None,
         switch_seconds=0.0,
         switch_fee_microusd=0,
+        contextual=None,
     ):
         entries = tuple(deployments)
         self.catalog = MappingProxyType({d.profile.id: d for d in entries})
@@ -177,12 +211,145 @@ class GeneralistEngine:
         number(switch_seconds, "handoff latency")
         integer(switch_fee_microusd, "handoff fee")
         self.switch_seconds, self.switch_fee = switch_seconds, switch_fee_microusd
-        self._bank, self._panels = knowledge(), maintenance_panels()
+        self._bank, self._panels = knowledge(), panels()
         self._mismatches = set()
+        if contextual is not None:
+            if not isinstance(contextual, ContextualEvidence):
+                raise ValueError("contextual evidence must be a ContextualEvidence")
+            if contextual.reference != reference:
+                raise ValueError("contextual evidence was measured against another reference")
+        self.contextual = contextual
+        self.calibration = None
 
-    def _plan(self, call, session, *, budget, allowed=None, cache_tokens=0):
+    @property
+    def needs_features(self):
+        """Whether decisions need task features: only a calibrated local policy uses the decision model."""
+        return self.calibration is not None and self.calibration.needs_features
+
+    def calibrate(self, call_for, *, neighborhoods=DEFAULT_NEIGHBORHOODS, decision_cost_microusd=0,
+                  decision_seconds=0.0):
+        """Choose how contextual evidence is used by deciding it with this engine, cluster by cluster.
+
+        For every candidate policy (keep the reference, one global rule, local neighborhoods with or without
+        shrinkage), each evidence cluster is held out, the evidence is standardized on the rest, and this
+        engine decides every held-out task exactly as it would serve it: same preferences, gates, utility
+        and catalog. The decision is then scored with what the chosen configuration really did on that task.
+        A local policy also pays ``decision_cost_microusd`` and ``decision_seconds`` per task, the price of
+        the decision model that produces task features; the global rule and the reference do not need it.
+
+        Qualifying policies are those whose realized net and individual losses against the reference stay
+        within ``max_net_loss`` and ``max_individual_loss`` (the same cluster-robust bounds as the evidence);
+        the reference always qualifies. Among them the engine serves the simplest policy whose utility loss
+        is within one cluster-level standard error of the lowest (the one-standard-error rule), so a more
+        complex policy must earn its place rather than win by noise. Simplicity: reference, global rule,
+        then local neighborhoods from the largest and most shrunk to the smallest and purely local.
+        ``call_for(case)`` returns the invocation the engine prepares for an evidence case.
+        """
+        evidence = self.contextual
+        if evidence is None:
+            raise ValueError("calibration requires contextual evidence on the engine")
+        integer(decision_cost_microusd, "decision model cost")
+        number(decision_seconds, "decision model latency")
+        options = tuple(neighborhoods)
+        if not options or any(not isinstance(n, Neighborhood) for n in options) or len(set(options)) != len(options):
+            raise ValueError("neighborhoods must be distinct Neighborhood values")
+        pref, ref = self.preferences, self.reference
+        folds = {g: evidence._holdout(g) for g in evidence.clusters}
+        calls = {c.case_id: call_for(c) for c in evidence.cases}
+        unbounded = 2 ** 62
+
+        per_cluster = {}
+
+        def score(name, picks, local):
+            rows = [(c.cluster, c.outcomes[k], c.outcomes[ref]) for c, k in picks if k in c.outcomes]
+            n = len(rows)
+            diff, loss = {}, {}
+            for g, o, r in rows:
+                diff.setdefault(g, []).append(int(r.accepted) - int(o.accepted))
+                loss.setdefault(g, []).append(int(r.accepted and not o.accepted))
+            mean_d, var_d = _cluster_mean_var(diff, n)
+            mean_l, var_l = _cluster_mean_var(loss, n)
+            t = _multiplier(evidence.z, len(diff)) if evidence.small_sample else evidence.z
+            extra_cost = decision_cost_microusd if local else 0
+            extra_seconds = decision_seconds if local else 0.0
+            cost = math.fsum(o.cost_microusd for _, o, _ in rows) / n + extra_cost
+            seconds = math.fsum(o.seconds for _, o, _ in rows) / n + extra_seconds
+            acceptance = sum(o.accepted for _, o, _ in rows) / n
+            net, gross = mean_d + t * math.sqrt(var_d), mean_l + t * math.sqrt(var_l)
+            losses = {}
+            for g, o, _ in rows:
+                losses.setdefault(g, []).append(
+                    o.cost_microusd + extra_cost + pref.failure_value * (1 - o.accepted)
+                    + pref.time_value * (o.seconds + extra_seconds))
+            per_cluster[name] = {g: math.fsum(v) / len(v) for g, v in losses.items()}
+            return PolicyScore(
+                acceptance=acceptance,
+                reference_acceptance=sum(r.accepted for _, _, r in rows) / n,
+                net_upper=net, gross_upper=gross, cost_per_workflow=cost, seconds_per_workflow=seconds,
+                loss=cost + pref.failure_value * (1 - acceptance) + pref.time_value * seconds,
+                loss_gap_se=0.0,
+                passed=net <= pref.max_net_loss and gross <= pref.max_individual_loss,
+                scored=n, skipped=len(picks) - n)
+
+        scores = {"reference": score("reference", [(c, ref) for c in evidence.cases], False)}
+        scores["reference"] = replace(scores["reference"], passed=True)
+        by_name = {"reference": None}
+        for option in options:
+            picks = []
+            for c in evidence.cases:
+                fold = folds[c.cluster]
+                context = evidence._estimates(fold, evidence._raw[c.case_id], option)
+                choice, _ = self._plan(calls[c.case_id], Session(f"calibration-{c.case_id}"),
+                                       budget=unbounded, _context=context)
+                picks.append((c, choice.profile.id))
+            if not any(k in c.outcomes for c, k in picks):
+                continue
+            scores[option.name] = score(option.name, picks, option.local)
+            by_name[option.name] = option
+        def simplicity(name):
+            option = by_name[name]
+            if option is None:
+                return (0, 0, 0)
+            if not option.local:
+                return (1, 0, 0)
+            return (2, -option.neighbors, -option.prior)
+
+        qualified = [name for name, s in scores.items() if s.passed]
+        lowest = min(qualified, key=lambda name: (scores[name].loss, simplicity(name)))
+        for name in qualified:
+            shared = sorted(per_cluster[name].keys() & per_cluster[lowest].keys())
+            gaps = [per_cluster[name][g] - per_cluster[lowest][g] for g in shared]
+            se = 0.0
+            if len(gaps) > 1:
+                mean = math.fsum(gaps) / len(gaps)
+                se = math.sqrt(math.fsum((x - mean) ** 2 for x in gaps) / (len(gaps) - 1) / len(gaps))
+            scores[name] = replace(scores[name], loss_gap_se=se)
+        best = min((name for name in qualified
+                    if scores[name].loss <= scores[lowest].loss + scores[name].loss_gap_se),
+                   key=simplicity)
+        self.calibration = ContextualCalibration(
+            by_name[best], MappingProxyType(scores), decision_cost_microusd, decision_seconds)
+        return self.calibration
+
+    def _plan(self, call, session, *, budget, allowed=None, cache_tokens=0, features=None, _context=None):
         integer(budget, "request budget")
         integer(cache_tokens, "host-confirmed reusable prefix tokens")
+        context = _context
+        kept_reference = False
+        if context is None and (features is not None or self.calibration is not None):
+            if self.contextual is None:
+                raise ValueError("task features require contextual evidence on the engine")
+            if self.calibration is None:
+                raise ValueError("calibrate the contextual evidence before deciding with task features")
+            chosen = self.calibration.neighborhood
+            if chosen is None:
+                kept_reference = True
+                chosen = Neighborhood()
+            elif chosen.local and features is None:
+                raise ValueError("the calibrated contextual policy needs task features")
+            context = self.contextual.assess(features if chosen.local else None, chosen)
+            if kept_reference:
+                context = {self.reference: context[self.reference]}
         call = Invocation(call) if isinstance(call, str) else call
         instruction = call.prompt
         if call.history and len(instruction) < 100 and not represent(instruction).axes:
@@ -221,13 +388,7 @@ class GeneralistEngine:
                 continue
             if not isinstance(wire, Prepared):
                 raise ValueError("adapter must return a bounded Prepared input")
-            envelope = Request(
-                call.prompt,
-                required=call.required,
-                input_tokens=wire.input_tokens,
-                max_output_tokens=self.limit,
-            )
-            if not _eligible(p, envelope):
+            if not _fits(p, call.required, wire.input_tokens, self.limit):
                 excluded[key] = "context_or_output_capacity"
                 continue
             bound = _cost(p, wire.input_tokens, self.limit, upper_bound=True)
@@ -262,8 +423,31 @@ class GeneralistEngine:
                 panels=self._panels,
                 anchor_role=ref.compute_role,
             )
+            if context is not None:
+                found = context.get(key)
+                if found is None:
+                    excluded[key] = (
+                        "calibration_kept_reference" if kept_reference else "insufficient_contextual_evidence"
+                    )
+                    continue
+                # Contextual paired evidence replaces every transferred estimate for this task,
+                # reference included, so all candidates are compared on one basis: the whole measured
+                # workflow (observed charges and elapsed time), the unit the calibration scores.
+                outputs = found.output_tokens_per_call
+                row = replace(
+                    row,
+                    quality=found.quality,
+                    seconds=found.seconds_per_workflow,
+                    cost=found.cost_per_workflow,
+                    evidence="contextual_paired",
+                    uncertainty=0.0,
+                    net_upper=found.net_upper,
+                    gross=found.gross_upper,
+                    output_tokens=None if outputs is None else max(0, min(self.limit, round(outputs))),
+                    consumption_source="contextual_workflow_means",
+                )
             pair = deployment.paired
-            if pair and pair.reference == ref.profile and "local" in row.evidence:
+            if context is None and pair and pair.reference == ref.profile and "local" in row.evidence:
                 net, gross = pair.bounds(prior[1])
                 row = replace(
                     row,
