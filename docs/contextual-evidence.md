@@ -139,7 +139,8 @@ configurations in the middle of a task.
 ```python
 featurizer = DecisionFeaturizer(SystemOneClient(url=URL, model=MODEL, http=http, headers=auth),
                                 provider="my-decision-model")
-evidence = await ContextualEvidence.encode(cases, featurizer, reference="premium/max")
+evidence = await ContextualEvidence.encode(cases, featurizer, reference="premium/max",
+                                           identities={p.id: p.execution for p in measured_profiles})
 engine = GeneralistEngine(deployments, reference="premium/max", max_output_tokens=64000,
                           preferences=Preferences(mode="savings", max_net_loss=0.05), contextual=evidence)
 engine.calibrate(lambda case: Invocation(prompt_for(case), required={"tools"}),

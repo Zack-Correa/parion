@@ -91,7 +91,13 @@ print(choice.profile.id, choice.reason)
 
 The packaged evidence covers Claude Opus 5.5 (max, medium), Claude Sonnet 5.5 (medium), GPT-6.2 Sol
 (extra-high, medium) and GPT-5.6 Luna (low), matched to your deployments by exact model and effort. For other
-configurations or workloads, measure your own and pass them as `ContextualEvidence`.
+configurations, measure your own and pass them as `ContextualEvidence`.
+
+**When the packaged evidence applies.** It was measured on small, mostly routine software tasks (defects,
+features, tests, reviews) run by one tool-using coding agent. The default pretrained policy applies one rule to
+every task, without reading the prompt, so using it is a decision to transfer that evidence to your workload.
+It fits agentic coding work of similar difficulty; for much harder tasks, other domains or a different agent,
+use a stricter `max_net_loss`, compare a sample against the premium, or measure your own evidence.
 [Getting started](docs/getting-started.md) walks through deployments, adapters, the ledger and sessions.
 
 ## Built for production use

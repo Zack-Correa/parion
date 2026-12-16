@@ -558,6 +558,14 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(priced.cases[0].outcomes["alt"].cost_microusd, 2_000)
         self.assertEqual(self.engine(priced).calibration.policy, "k=30")
 
+    def test_unpriced_evidence_explains_itself(self):
+        cases, vectors = build_cases()
+        tokens = [PairedCase(c.case_id, c.cluster, None, {k: Observation(
+            o.accepted, None, o.seconds, output_tokens=10, input_tokens=10) for k, o in c.outcomes.items()})
+            for c in cases]
+        with self.assertRaisesRegex(ValueError, "reprice it with your tariffs"):
+            evidence_for(tokens, "ref", vectors).assess(None)
+
     def test_evidence_can_be_renamed_to_host_profile_ids(self):
         cases, vectors = build_cases()
         renamed = evidence_for(cases, "ref", vectors).rename({"ref": "premium", "alt": "standard"})

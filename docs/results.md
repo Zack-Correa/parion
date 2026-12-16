@@ -118,6 +118,11 @@ four comparisons does not; no multiplicity strategy was preregistered.
   live on a new workload.
 - **Coverage of the pack.** Six configurations of four models on one agent harness. Other models, efforts or
   workloads need your own measurements.
+- **Transfer to your workload.** The default pretrained policy applies one rule to every task without reading
+  the prompt. Its evidence comes from mostly routine tasks; harder tasks, other domains or other agents may
+  behave differently.
+- **Separate catalogs.** Results are reported per provider family. A single catalog mixing all six
+  configurations was not evaluated, although the pack supports it.
 - **One agent, one tool set.** Results may not transfer to other agents, prompts or task mixes.
 - **Three tasks with a suspect oracle.** All six configurations failed the same hidden tests on three tasks of
   one family, which points to broken or ambiguous tests. They do not change paired differences.

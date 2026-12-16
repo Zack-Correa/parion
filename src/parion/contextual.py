@@ -713,6 +713,8 @@ class ContextualEvidence:
             a = self._weights(local, glob, share(local)) if config != ref else a_ref
             n = sum(1 for wi in a.values() if wi > 0)
             obs = {i: self._by_id[i].outcomes[config] for i in a}
+            if any(o.cost_microusd is None for o in obs.values()):
+                raise ValueError(f"evidence for {config} has no costs yet: reprice it with your tariffs first")
             if config == ref:
                 effective = 1 / math.fsum(m * m for m in _masses(a, self._by_id).values())
                 quality, net, gross = ref_rate, None, None
