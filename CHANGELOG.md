@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0rc2
+
+- **Pretrained.** The library ships the measured evidence behind the published results (`agentic-coding-v1`:
+  196 agent tasks, 14 projects, six configurations, Jev feature vectors, token counts; no task text, no
+  prices). `GeneralistEngine.pretrained` matches your deployments by exact identity, reprices with your
+  tariffs and calibrates locally in well under a second, with no measurement campaign and no inference.
+  `packaged_evidence` and `pack_info` expose the same pack. [Getting started](docs/getting-started.md)
+- **Identity binding.** `ContextualEvidence(identities=...)` states what each configuration was measured on;
+  the engine refuses evidence measured on another model, revision, effort or generation parameters.
+- **Repricing.** `Observation` records input, cache and output tokens; `ContextualEvidence.reprice` recomputes
+  costs with host tariffs, and `rename` maps configuration IDs to host profile IDs.
+- **Fixes.** The reference is always assessed, so a neighborhood from too few clusters keeps the reference
+  instead of failing calibration or a decision. Identity checks read decoded JSON responses. A single-cluster
+  variance no longer divides by zero. Calibration counts an unmeasured choice as a failure
+  (`PolicyScore.unmeasured`) and computes the one-standard-error gap with per-task weights.
+- **Results.** Published replay numbers now come from the packaged evidence and are reproducible with
+  `examples/pretrained_replay.py`, including model time saved per 1,000 premium calls.
+  [Results](docs/results.md)
+- **Docs.** Decision-model spending in the ledger, packaged evidence, and wording that describes estimated
+  bounds rather than guarantees.
+
 ## 0.3.0rc1
 
 Parion now does one thing: choose the model and reasoning effort for each task of an agent workflow from
@@ -29,7 +50,7 @@ measured evidence, under a quality contract and a durable budget.
 
 - Adds an opt-in pretrained maintenance policy for the supported model, efforts and workload. The Responses adapter executes its choice under a budget reservation.
 - Adds bundled evidence inspection, host-priced maintenance comparisons and optional scoped calibration. Existing applications can continue using conservative local qualification.
-- Packages the verified RC4 runtime and evidence resources as version 0.2.0. The review guide records the grouped replay, comparators, individual quality losses and transfer limits. [Release review](docs/release-review.md)
+- Packages the verified RC4 runtime and evidence resources as version 0.2.0. The review guide records the grouped replay, comparators, individual quality losses and transfer limits. [Release review](https://github.com/Zack-Correa/parion/blob/v0.2.0/docs/release-review.md)
 
 ## 0.2.0rc4
 

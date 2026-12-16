@@ -42,7 +42,10 @@ GeneralistEngine.decide / serve(features=...) ──► quality gates ──► 
    itself: the host passes the HTTP client and credentials.
 3. **Evidence.** `PairedCase` records one task's cluster (tasks from the same project are not
    independent), an `Observation` per configuration (acceptance, charged cost, elapsed seconds, inference
-   calls and output tokens for the whole workflow) and, optionally, its text. The text is needed only to
+   calls and token counts for the whole workflow) and, optionally, its text. `identities` states the exact
+   `InferenceConfig` each configuration was measured on; the engine refuses evidence whose identity differs
+   from the registered deployment. With token counts, `reprice(tariffs)` recomputes every cost with your
+   tariffs, and `rename(mapping)` maps configuration IDs to your profile IDs. The text is needed only to
    re-encode the case with another provider: `ContextualEvidence.encode(cases, featurizer,
    reference=...)` re-encodes the reference tasks once with the host's own decision model, so the same
    evidence serves any current or future provider. Evidence distributed with vectors for one space can
@@ -82,7 +85,9 @@ on that task. Local policies also pay the decision model's cost and latency per 
 the reference need no decision model.
 
 A policy qualifies when its realized net and individual losses against the reference, bounded the same way
-as the evidence, stay within `max_net_loss` and `max_individual_loss`. The reference always qualifies.
+as the evidence, stay within `max_net_loss` and `max_individual_loss`. The reference always qualifies. A
+choice whose configuration was never measured on that task counts as a failure at the reference's cost, so
+every policy is scored on the same tasks (`PolicyScore.unmeasured` reports how many).
 Among qualifying policies the engine serves the simplest one whose utility loss is within one cluster-level
 standard error of the lowest. A more complex policy must beat a simpler one by more than noise. The order
 of simplicity is: reference, global rule, then local neighborhoods from the largest and most shrunk to the
@@ -148,13 +153,21 @@ await engine.serve(next_prompt, session=session, ledger=ledger, attempt_id="t2",
                    features=features, allowed={choice.profile.id, "premium/max"})
 ```
 
+## Packaged evidence
+
+The library ships one evidence pack, `agentic-coding-v1`: 196 agent tasks in 14 projects measured on six
+configurations, with Jev (`jev-1.14.0`) feature vectors, token counts and no task text or prices.
+`packaged_evidence(deployments, reference)` matches your deployments by exact identity, renames the
+configurations to your profile IDs and reprices them with your tariffs; `GeneralistEngine.pretrained` does that
+and calibrates. `pack_info()` lists what is covered.
+
 ## Measured behavior
 
-On 1,176 measured agent workflows (196 tasks in 14 project families, six configurations), the calibrated
-engine settled on one rule, Opus medium instead of Opus max, at the library's 6-point default (−96% net cost,
-232 s → 10 s mean model time), kept the premium under a strict 5-point contract with Student t bounds, and
-routed per task against Sol extra-high (−40% net cost) until the decision model became too expensive for
-per-task routing to pay. [Full results, method and sensitivity](results.md)
+On the packaged evidence, the calibrated engine settled on one rule, Opus medium instead of Opus max for most
+tasks, at the library's 6-point default (−96% cost, 868 minutes of model time saved per 1,000 premium calls),
+kept the premium under a strict 5-point contract with Student t bounds, and chose one rule against Sol
+extra-high (−40% cost). Per-task policies with Jev features were allowed to compete and did not beat one rule.
+[Full results, method and sensitivity](results.md)
 
 **Limits.** These are 196 synthetic tasks with a bounded set of failures. The questionnaire, margin,
 neighborhood grid and the one-standard-error rule were chosen while analyzing this population; only a

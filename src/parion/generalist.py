@@ -87,6 +87,20 @@ class Deployment:
         return self.profile.id, self.profile.revision, self.profile.execution
 
 
+# The packaged single-turn panels (general_evidence) were measured against these references at "high" effort.
+# They transfer only to that exact reference; every other catalog relies on measured contextual evidence.
+_PANEL_REFERENCE = {"openai": "gpt-5.6-luna"}
+_PANEL_REFERENCE_DEFAULT = "gpt-5.6-sol"
+_PANEL_EFFORT = "high"
+
+
+def _same_identity(registered, measured):
+    """Same deployment, native effort and generation parameters; the provider label is the host's own."""
+    return (registered.deployment, registered.effort_key, registered.effort_value,
+            registered.generation_parameters) == (measured.deployment, measured.effort_key,
+                                                  measured.effort_value, measured.generation_parameters)
+
+
 @dataclass(frozen=True)
 class Preferences:
     mode: str = "balanced"
@@ -160,8 +174,8 @@ class PolicyScore:
     loss: float                  # the engine's own utility loss: cost + failure value + time value
     loss_gap_se: float           # standard error of this policy's paired loss gap to the best qualifying one
     passed: bool                 # within max_net_loss and max_individual_loss
-    scored: int                  # held-out tasks with an outcome for the chosen configuration
-    skipped: int
+    scored: int                  # held-out tasks
+    unmeasured: int              # tasks whose chosen configuration was never measured: counted as failures
 
 
 @dataclass(frozen=True)
@@ -218,6 +232,17 @@ class GeneralistEngine:
                 raise ValueError("contextual evidence must be a ContextualEvidence")
             if contextual.reference != reference:
                 raise ValueError("contextual evidence was measured against another reference")
+            for key in contextual.configs:
+                if key not in self.catalog:
+                    continue
+                measured = contextual.identities.get(key)
+                if measured is None:
+                    raise ValueError(f"contextual evidence must state the measured identity of {key}")
+                if not _same_identity(self.catalog[key].profile.execution, measured):
+                    raise ValueError(f"contextual evidence for {key} was measured on another model, effort or "
+                                     "parameters than the registered deployment")
+                if any(key in c.outcomes and c.outcomes[key].cost_microusd is None for c in contextual.cases):
+                    raise ValueError(f"contextual evidence for {key} has no costs: reprice it with your tariffs")
         self.contextual = contextual
         self.calibration = None
 
@@ -226,7 +251,29 @@ class GeneralistEngine:
         """Whether decisions need task features: only a calibrated local policy uses the decision model."""
         return self.calibration is not None and self.calibration.needs_features
 
-    def calibrate(self, call_for, *, neighborhoods=DEFAULT_NEIGHBORHOODS, decision_cost_microusd=0,
+    @classmethod
+    def pretrained(cls, deployments, *, reference, max_output_tokens, preferences=None, decision_space=None,
+                   decision_cost_microusd=0, decision_seconds=0.0, evidence_options=None, **options):
+        """An engine calibrated on the packaged evidence, with no measurement campaign and no inference.
+
+        Your deployments are matched to measured configurations by exact identity and repriced with your
+        tariffs; calibration runs locally. Without ``decision_space`` only the reference and one rule for every
+        task compete, so no decision model is needed. Pass the packaged feature space (``pack_info()["space"]``)
+        when you can encode tasks with that decision model, with its price per task, to let per-task policies
+        compete too."""
+        from .pretrained import packaged_evidence
+
+        deployments = tuple(deployments)
+        evidence = packaged_evidence(deployments, reference, **(evidence_options or {}))
+        if decision_space is not None and decision_space != evidence.space:
+            raise ValueError(f"packaged vectors are in {evidence.space!r}, not {decision_space!r}")
+        engine = cls(deployments, reference=reference, max_output_tokens=max_output_tokens,
+                     preferences=preferences, contextual=evidence, **options)
+        engine.calibrate(neighborhoods=DEFAULT_NEIGHBORHOODS if decision_space else (Neighborhood(),),
+                         decision_cost_microusd=decision_cost_microusd, decision_seconds=decision_seconds)
+        return engine
+
+    def calibrate(self, call_for=None, *, neighborhoods=DEFAULT_NEIGHBORHOODS, decision_cost_microusd=0,
                   decision_seconds=0.0):
         """Choose how contextual evidence is used by deciding it with this engine, cluster by cluster.
 
@@ -243,7 +290,8 @@ class GeneralistEngine:
         is within one cluster-level standard error of the lowest (the one-standard-error rule), so a more
         complex policy must earn its place rather than win by noise. Simplicity: reference, global rule,
         then local neighborhoods from the largest and most shrunk to the smallest and purely local.
-        ``call_for(case)`` returns the invocation the engine prepares for an evidence case.
+        ``call_for(case)`` returns the invocation the engine prepares for an evidence case; by default the
+        case text or a generic instruction, since evidence costs are measured per workflow.
         """
         evidence = self.contextual
         if evidence is None:
@@ -255,16 +303,28 @@ class GeneralistEngine:
             raise ValueError("neighborhoods must be distinct Neighborhood values")
         pref, ref = self.preferences, self.reference
         folds = {g: evidence._holdout(g) for g in evidence.clusters}
+        if call_for is None:
+            def call_for(case):
+                return case.text or "Complete the measured agent workflow."
         calls = {c.case_id: call_for(c) for c in evidence.cases}
         unbounded = 2 ** 62
 
-        per_cluster = {}
+        per_case = {}
 
         def score(name, picks, local):
-            rows = [(c.cluster, c.outcomes[k], c.outcomes[ref]) for c, k in picks if k in c.outcomes]
+            # A choice without a measured outcome is neither a success nor dropped: it counts as a failure
+            # at the reference's cost and time, so every policy is scored on the same tasks.
+            rows, unmeasured = [], 0
+            for c, k in picks:
+                r = c.outcomes[ref]
+                if k in c.outcomes:
+                    rows.append((c.cluster, c.outcomes[k], r, c.case_id))
+                else:
+                    unmeasured += 1
+                    rows.append((c.cluster, replace(r, accepted=False), r, c.case_id))
             n = len(rows)
             diff, loss = {}, {}
-            for g, o, r in rows:
+            for g, o, r, _ in rows:
                 diff.setdefault(g, []).append(int(r.accepted) - int(o.accepted))
                 loss.setdefault(g, []).append(int(r.accepted and not o.accepted))
             mean_d, var_d = _cluster_mean_var(diff, n)
@@ -272,24 +332,22 @@ class GeneralistEngine:
             t = _multiplier(evidence.z, len(diff)) if evidence.small_sample else evidence.z
             extra_cost = decision_cost_microusd if local else 0
             extra_seconds = decision_seconds if local else 0.0
-            cost = math.fsum(o.cost_microusd for _, o, _ in rows) / n + extra_cost
-            seconds = math.fsum(o.seconds for _, o, _ in rows) / n + extra_seconds
-            acceptance = sum(o.accepted for _, o, _ in rows) / n
+            cost = math.fsum(o.cost_microusd for _, o, _, _ in rows) / n + extra_cost
+            seconds = math.fsum(o.seconds for _, o, _, _ in rows) / n + extra_seconds
+            acceptance = sum(o.accepted for _, o, _, _ in rows) / n
             net, gross = mean_d + t * math.sqrt(var_d), mean_l + t * math.sqrt(var_l)
-            losses = {}
-            for g, o, _ in rows:
-                losses.setdefault(g, []).append(
-                    o.cost_microusd + extra_cost + pref.failure_value * (1 - o.accepted)
-                    + pref.time_value * (o.seconds + extra_seconds))
-            per_cluster[name] = {g: math.fsum(v) / len(v) for g, v in losses.items()}
+            per_case[name] = {
+                case_id: (g, o.cost_microusd + extra_cost + pref.failure_value * (1 - o.accepted)
+                          + pref.time_value * (o.seconds + extra_seconds))
+                for g, o, _, case_id in rows}
             return PolicyScore(
                 acceptance=acceptance,
-                reference_acceptance=sum(r.accepted for _, _, r in rows) / n,
+                reference_acceptance=sum(r.accepted for _, _, r, _ in rows) / n,
                 net_upper=net, gross_upper=gross, cost_per_workflow=cost, seconds_per_workflow=seconds,
                 loss=cost + pref.failure_value * (1 - acceptance) + pref.time_value * seconds,
                 loss_gap_se=0.0,
                 passed=net <= pref.max_net_loss and gross <= pref.max_individual_loss,
-                scored=n, skipped=len(picks) - n)
+                scored=n, unmeasured=unmeasured)
 
         scores = {"reference": score("reference", [(c, ref) for c in evidence.cases], False)}
         scores["reference"] = replace(scores["reference"], passed=True)
@@ -302,8 +360,6 @@ class GeneralistEngine:
                 choice, _ = self._plan(calls[c.case_id], Session(f"calibration-{c.case_id}"),
                                        budget=unbounded, _context=context)
                 picks.append((c, choice.profile.id))
-            if not any(k in c.outcomes for c, k in picks):
-                continue
             scores[option.name] = score(option.name, picks, option.local)
             by_name[option.name] = option
         def simplicity(name):
@@ -317,12 +373,14 @@ class GeneralistEngine:
         qualified = [name for name, s in scores.items() if s.passed]
         lowest = min(qualified, key=lambda name: (scores[name].loss, simplicity(name)))
         for name in qualified:
-            shared = sorted(per_cluster[name].keys() & per_cluster[lowest].keys())
-            gaps = [per_cluster[name][g] - per_cluster[lowest][g] for g in shared]
+            # Paired per-task gaps, clustered like every other bound and weighted per task like the loss.
+            gaps = {}
+            for case_id, (g, value) in per_case[name].items():
+                gaps.setdefault(g, []).append(value - per_case[lowest][case_id][1])
             se = 0.0
-            if len(gaps) > 1:
-                mean = math.fsum(gaps) / len(gaps)
-                se = math.sqrt(math.fsum((x - mean) ** 2 for x in gaps) / (len(gaps) - 1) / len(gaps))
+            if name != lowest:
+                _, var = _cluster_mean_var(gaps, sum(len(v) for v in gaps.values()))
+                se = math.sqrt(var)
             scores[name] = replace(scores[name], loss_gap_se=se)
         best = min((name for name in qualified
                     if scores[name].loss <= scores[lowest].loss + scores[name].loss_gap_se),
@@ -400,14 +458,12 @@ class GeneralistEngine:
             if warm and cache_tokens > wire.input_tokens:
                 raise ValueError("reusable prefix exceeds prepared input")
             cache = cache_tokens if warm and p.cache_read_price is not None else 0
+            # Transferred single-turn panels apply only against the exact reference they were measured on.
             paired = (
                 ref_cfg.provider == p.execution.provider
                 and ref.profile.revision == ref_cfg.deployment
-                and (ref_cfg.effort_key, ref_cfg.effort_value) == (p.execution.effort_key, "high")
-                and (
-                    ref_cfg.deployment
-                    == ("gpt-5.6-luna" if ref_cfg.provider == "openai" else "gpt-5.6-sol")
-                )
+                and (ref_cfg.effort_key, ref_cfg.effort_value) == (p.execution.effort_key, _PANEL_EFFORT)
+                and ref_cfg.deployment == _PANEL_REFERENCE.get(ref_cfg.provider, _PANEL_REFERENCE_DEFAULT)
                 and ref_cfg.generation_parameters == p.execution.generation_parameters
             )
             row = estimate(

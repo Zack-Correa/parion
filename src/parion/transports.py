@@ -20,6 +20,11 @@ class ServingReceipt:
     output_exhausted: bool | None = None
 
 
+def _get(obj, name):
+    """A response field from an SDK object or an already decoded mapping."""
+    return obj.get(name) if isinstance(obj, Mapping) else getattr(obj, name, None)
+
+
 class Unsupported(ValueError):
     """This provider cannot represent the entire request."""
 
@@ -169,7 +174,7 @@ class NativeAdapter:
             raise ValueError("host must return the original response and its billing receipt")
         if receipt.output_exhausted is None:
             receipt = replace(receipt, output_exhausted=self._exhausted(response))
-        reported = getattr(response, "model", None)
+        reported = _get(response, "model")
         cfg = profile.execution
         if (
             reported is not None
@@ -178,7 +183,7 @@ class NativeAdapter:
         ):
             return replace(receipt, actual_config=(str(reported), "unrecognized"))
         if cfg.effort_key == "reasoning.effort":
-            effort = getattr(getattr(response, "reasoning", None), "effort", None)
+            effort = _get(_get(response, "reasoning"), "effort")
             if effort is not None and effort != cfg.effort_value:
                 return replace(receipt, actual_config=(str(reported), str(effort)))
         return receipt
@@ -186,9 +191,7 @@ class NativeAdapter:
     def _exhausted(self, response):
         """Whether the provider reports stopping at the output cap (None if unknown)."""
 
-        def get(obj, name):
-            return obj.get(name) if isinstance(obj, Mapping) else getattr(obj, name, None)
-
+        get = _get
         if self.dialect == "messages":
             stop = get(response, "stop_reason")
             return None if stop is None else stop == "max_tokens"

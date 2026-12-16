@@ -11,9 +11,10 @@ decision uses the evidence you gave it, packaged priors, and the request itself.
    budget or the session balance.
 2. **Estimate.** Every remaining candidate, the reference included, gets an expected acceptance rate, cost,
    time and bounds on loss against the reference.
-   - With calibrated **contextual evidence**, estimates come from paired outcomes of measured workflows in the
-     calibrated neighborhood: one rule for every task, or the most similar tasks. Cost and time are the
-     observed means per workflow. [Contextual evidence](contextual-evidence.md)
+   - With calibrated **contextual evidence**, packaged (`GeneralistEngine.pretrained`) or your own, estimates
+     come from paired outcomes of measured workflows in the calibrated neighborhood: one rule for every task,
+     or the most similar tasks. Cost and time are means per workflow, with costs recomputed from tokens at your
+     tariffs when available. [Contextual evidence](contextual-evidence.md)
    - Otherwise estimates are **transferred** from small packaged priors and from what the host declares:
      comparable compute roles, capability peer groups, `Signal` measurements and `PairedRisk` records. Weak
      transfer usually keeps the reference with an explicit abstention.

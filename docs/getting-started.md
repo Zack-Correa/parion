@@ -1,15 +1,16 @@
 # Getting started
 
-This guide takes you from installation to a served request, then adds measured evidence so Parion can decide
-per task. Monetary values are integer micro-US dollars (µUSD); tariffs are µUSD per million tokens.
+This guide takes you from installation to a served request on the packaged evidence, then shows how to add
+your own measurements. Monetary values are integer micro-US dollars (µUSD); tariffs are µUSD per million tokens.
 
 ## 1. Install and run the offline examples
 
 Python 3.11–3.14, no required dependencies.
 
 ```sh
-python -m pip install "parion @ git+https://github.com/Zack-Correa/parion@v0.3.0rc1"
+python -m pip install "parion @ git+https://github.com/Zack-Correa/parion@v0.3.0rc2"
 git clone https://github.com/Zack-Correa/parion && cd parion
+python examples/pretrained_replay.py        # reproduce the published replay from the packaged evidence
 python examples/contextual_calibration.py   # calibration and per-task decisions on synthetic evidence
 python examples/generalist_acceptance.py    # a full agent session against recording clients
 ```
@@ -61,30 +62,69 @@ deployments = [Deployment(premium, adapter), Deployment(medium, adapter)]
 For any other wire format, write an adapter with `prepare(profile, invocation, output_limit) -> Prepared` and
 async `execute(prepared, profile, attempt_id) -> ServingReceipt`.
 
-## 4. Serve with a budget
+## 4. Start from the packaged evidence
+
+The library ships the measurements behind the published results: 196 agent tasks in 14 projects, each run on
+Claude Opus 5.5 (max, medium), Claude Sonnet 5.5 (medium), GPT-6.2 Sol (extra-high, medium) and GPT-5.6 Luna
+(low). `GeneralistEngine.pretrained` matches your deployments to those configurations by exact model, effort and
+generation parameters, recomputes every cost from the measured tokens with **your** tariffs, and calibrates
+locally. No measurement, no inference, well under a second.
 
 ```python
-from parion import GeneralistEngine, Preferences, Session, SessionBudgetLedger
+from parion import GeneralistEngine, Preferences, pack_info
 
-engine = GeneralistEngine(deployments, reference="opus/max", max_output_tokens=64_000,
-                          preferences=Preferences(mode="savings"))
+print(pack_info()["configurations"])       # what is covered
+engine = GeneralistEngine.pretrained(deployments, reference="opus/max", max_output_tokens=64_000,
+                                     preferences=Preferences(mode="savings"))
+print(engine.calibration.policy)           # "reference", "global" or a per-task neighborhood
+for name, score in engine.calibration.scores.items():
+    print(name, score.acceptance, score.net_upper, score.cost_per_workflow, score.passed)
+```
+
+Deployments that match no measured configuration get no packaged evidence and are excluded with
+`insufficient_contextual_evidence`. The reference must match one. Repricing needs input, output and cache-read
+tariffs on every matched profile.
+
+By default only the reference and one rule for every task compete, so no decision model is needed. The packaged
+vectors come from the Jev System One model, pinned at `jev-1.14.0`. If you can call it, let per-task policies
+compete as well:
+
+```python
+from parion import DecisionFeaturizer, SystemOneClient
+
+featurizer = DecisionFeaturizer(
+    SystemOneClient(url="https://api.typesafe.ai/v1/systemone", model="jev-1.14.0", http=http_client,
+                    headers=jev_auth_headers),
+    provider="jev-1.14.0",                 # space "parion-software-task-v1@jev-1.14.0"
+)
+engine = GeneralistEngine.pretrained(deployments, reference="opus/max", max_output_tokens=64_000,
+                                     decision_space=featurizer.space, decision_cost_microusd=35,
+                                     decision_seconds=0.2)
+```
+
+## 5. Serve with a budget
+
+```python
+from parion import Session, SessionBudgetLedger
+
 ledger = SessionBudgetLedger("parion-budget.sqlite")
 ledger.create_session("team-a/2026-12", limit_microusd=50_000_000)
 
+features = await featurizer.features(task_text) if engine.needs_features else None
 choice, receipt, session = await engine.serve(
-    "Fix the race in the job scheduler.", session=Session("team-a/2026-12"),
-    ledger=ledger, attempt_id="job-1842/attempt-1",
+    task_text, session=Session("team-a/2026-12"), ledger=ledger, attempt_id="job-1842/attempt-1",
+    features=features,
 )
 print(choice.profile.id, choice.reason, choice.excluded)
 ```
 
-Without measured evidence the engine relies on small packaged priors and host declarations, and usually keeps
-the reference with a reason such as `abstained_insufficient_evidence`. That is the safe cold start. Section 5
-is what unlocks savings.
+An engine without any contextual evidence relies on small packaged priors and host declarations and usually
+keeps the reference with a reason such as `abstained_insufficient_evidence`. That is the safe cold start.
 
-## 5. Add measured evidence and calibrate
+### Bring your own measurements
 
-Run a sample of your own tasks on each configuration once, end to end, and record the outcome.
+For configurations or workloads the pack does not cover, run a sample of your own tasks on each configuration
+once, end to end, and record the outcome. Record tokens when you can, so the evidence can be repriced later.
 
 ```python
 from parion import ContextualEvidence, Invocation, Observation, PairedCase
@@ -96,34 +136,16 @@ cases = [
     }),
     # ... at least four clusters (projects); more clusters give tighter bounds
 ]
-```
-
-Describe each task with a decision model, build the evidence and let the engine calibrate itself:
-
-```python
-from parion import DecisionFeaturizer, SystemOneClient
-
-featurizer = DecisionFeaturizer(
-    SystemOneClient(url=DECISION_URL, model=DECISION_MODEL, http=http_client, headers=auth_headers),
-    provider="my-decision-model",
-)
-evidence = await ContextualEvidence.encode(cases, featurizer, reference="opus/max")
+identities = {"opus/max": premium.execution, "opus/medium": medium.execution}   # what you measured
+evidence = await ContextualEvidence.encode(cases, featurizer, reference="opus/max", identities=identities)
 engine = GeneralistEngine(deployments, reference="opus/max", max_output_tokens=64_000,
                           preferences=Preferences(mode="savings"), contextual=evidence)
-calibration = engine.calibrate(lambda case: case.text, decision_cost_microusd=200, decision_seconds=0.5)
-print(calibration.policy, {name: s.passed for name, s in calibration.scores.items()})
+calibration = engine.calibrate(decision_cost_microusd=35, decision_seconds=0.2)
 ```
 
-Then serve each task, calling the decision model only when the calibrated policy needs it:
-
-```python
-features = await featurizer.features(task_text) if engine.needs_features else None
-choice, receipt, session = await engine.serve(task_text, session=session, ledger=ledger,
-                                              attempt_id=attempt_id, features=features)
-```
-
-[Contextual evidence](contextual-evidence.md) explains questionnaires, neighborhoods, the calibration rule and
-what to send to a decision model.
+The engine refuses evidence whose measured identity differs from the registered deployment, so a model or
+effort change cannot silently reuse old results. [Contextual evidence](contextual-evidence.md) explains
+questionnaires, neighborhoods, the calibration rule and what to send to a decision model.
 
 ## 6. Keep a workflow on one configuration
 
@@ -160,6 +182,6 @@ All modes apply the same quality contract: `max_net_loss` (default 0.06) and `ma
 Messages deployment configured in a JSON file. It uses your normal provider credentials and can incur a charge.
 
 ```sh
-python -m pip install "parion[openai] @ git+https://github.com/Zack-Correa/parion@v0.3.0rc1" anthropic
+python -m pip install "parion[openai] @ git+https://github.com/Zack-Correa/parion@v0.3.0rc2" anthropic
 python examples/generalist_live.py --help
 ```

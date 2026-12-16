@@ -29,10 +29,11 @@ from .generalist import (
     Session,
     Signal,
 )
+from .pretrained import pack_info, packaged_evidence
 from .profiles import InferenceConfig, ModelProfile
 from .transports import Invocation, NativeAdapter, Prepared, ServingReceipt, Unsupported
 
-__version__ = "0.3.0rc1"
+__version__ = "0.3.0rc2"
 
 __all__ = [
     # engine
@@ -40,7 +41,7 @@ __all__ = [
     "Signal", "PairedRisk",
     # contextual evidence and calibration
     "ContextualEvidence", "ContextualEstimate", "Neighborhood", "DEFAULT_NEIGHBORHOODS", "PairedCase", "Observation",
-    "ContextualCalibration", "PolicyScore", "Embedding",
+    "ContextualCalibration", "PolicyScore", "Embedding", "packaged_evidence", "pack_info",
     # decision models
     "Question", "Questionnaire", "SOFTWARE_TASKS_V1", "SystemOneClient", "DecisionFeaturizer", "DecisionError",
     # catalog and transport

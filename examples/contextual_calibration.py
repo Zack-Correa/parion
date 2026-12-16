@@ -40,7 +40,10 @@ def evidence():
                 "premium": Observation(True, cost_microusd=500_000, seconds=140.0, calls=12),
                 "standard": Observation(routine, cost_microusd=25_000, seconds=10.0, calls=6),
             }))
-    return ContextualEvidence(cases, "premium", vectors)
+    return ContextualEvidence(cases, "premium", vectors, identities={
+        "premium": InferenceConfig("messages", "large", "output_config.effort", "max"),
+        "standard": InferenceConfig("messages", "large", "output_config.effort", "medium"),
+    })
 
 
 def main():

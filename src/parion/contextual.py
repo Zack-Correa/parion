@@ -21,11 +21,11 @@ import math
 from collections import defaultdict
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Awaitable, Callable, Mapping
 
-from .profiles import integer, label, number
+from .profiles import InferenceConfig, integer, label, number
 
 KINDS = ("noul", "choice", "score")
 
@@ -360,24 +360,56 @@ class DecisionFeaturizer:
 
 @dataclass(frozen=True)
 class Observation:
-    """One graded workflow of one configuration on one task."""
+    """One graded workflow of one configuration on one task.
+
+    Token counts are totals over the workflow. ``input_tokens`` excludes tokens read from or written to a
+    prompt cache. With input and output tokens known, ``cost_microusd`` may be ``None`` until the evidence is
+    repriced with the host's tariffs (``ContextualEvidence.reprice``)."""
 
     accepted: bool
-    cost_microusd: int
+    cost_microusd: int | None
     seconds: float
     calls: int = 1
-    output_tokens: int | None = None  # total over the workflow; None when the provider did not report it
+    output_tokens: int | None = None  # None when the provider did not report it
+    input_tokens: int | None = field(default=None, kw_only=True)
+    cache_read_tokens: int | None = field(default=None, kw_only=True)
+    cache_write_tokens: int | None = field(default=None, kw_only=True)
 
     def __post_init__(self):
         if type(self.accepted) is not bool:
             raise ValueError("acceptance must be a boolean")
-        integer(self.cost_microusd, "observed cost")
         number(self.seconds, "observed seconds")
         integer(self.calls, "inference calls")
-        if self.output_tokens is not None:
-            integer(self.output_tokens, "observed output tokens")
+        for name in ("output_tokens", "input_tokens", "cache_read_tokens", "cache_write_tokens"):
+            if getattr(self, name) is not None:
+                integer(getattr(self, name), name.replace("_", " "))
+        if self.cost_microusd is None:
+            if not self.repriceable:
+                raise ValueError("an observation without a cost needs its input and output tokens")
+        else:
+            integer(self.cost_microusd, "observed cost")
         if not self.calls:
             raise ValueError("an observation needs at least one inference call")
+
+    @property
+    def repriceable(self):
+        return self.input_tokens is not None and self.output_tokens is not None
+
+    def priced(self, profile, cache_write_price=None):
+        """This observation charged at ``profile``'s tariffs (micro-USD, rounded up)."""
+        if not self.repriceable:
+            raise ValueError("observation lacks the token counts needed to reprice it")
+        reads, writes = self.cache_read_tokens or 0, self.cache_write_tokens or 0
+        if profile.input_price is None or profile.output_price is None:
+            raise ValueError(f"{profile.id}: input and output tariffs are required to reprice evidence")
+        if reads and profile.cache_read_price is None:
+            raise ValueError(f"{profile.id}: a cache-read tariff is required to reprice evidence")
+        write_price = cache_write_price
+        if write_price is None:
+            write_price = profile.max_input_price if profile.max_input_price is not None else profile.input_price
+        total = (self.input_tokens * profile.input_price + reads * (profile.cache_read_price or 0)
+                 + writes * write_price + self.output_tokens * profile.output_price)
+        return replace(self, cost_microusd=(total + 999_999) // 1_000_000)
 
 
 @dataclass(frozen=True, eq=False)
@@ -505,9 +537,14 @@ class ContextualEvidence:
     calibrates it against its own preferences (``GeneralistEngine.calibrate``).
     """
 
-    def __init__(self, cases, reference, vectors, *, z=1.96, min_clusters=3, min_coverage=0.8, min_sd=0.01,
-                 small_sample=True):
+    def __init__(self, cases, reference, vectors, *, identities=None, z=1.96, min_clusters=3, min_coverage=0.8,
+                 min_sd=0.01, small_sample=True):
         cases = tuple(cases)
+        identities = dict(identities or {})
+        for key, identity in identities.items():
+            label(key, "configuration ID")
+            if not isinstance(identity, InferenceConfig):
+                raise ValueError(f"{key}: a measured identity must be an InferenceConfig")
         label(reference, "reference configuration")
         number(z, "interval multiplier")
         number(min_coverage, "minimum coverage", 1)
@@ -547,7 +584,52 @@ class ContextualEvidence:
         put(self, "_by_id", MappingProxyType({c.case_id: c for c in cases}))
         put(self, "_raw", MappingProxyType({i: tuple(vectors[i].values) for i in ids}))
         put(self, "configs", tuple(sorted({k for c in cases for k in c.outcomes})))
+        put(self, "identities", MappingProxyType(identities))
+        put(self, "_vectors", MappingProxyType({i: vectors[i] for i in ids}))
+        put(self, "_options", MappingProxyType(dict(z=z, min_clusters=min_clusters, min_coverage=min_coverage,
+                                                     min_sd=min_sd, small_sample=small_sample)))
         put(self, "_all", _Fold(self, ids))
+
+    def _rebuild(self, cases, reference, identities):
+        return ContextualEvidence(cases, reference, self._vectors, identities=identities, **self._options)
+
+    def rename(self, mapping):
+        """Evidence restricted to the configurations in ``mapping`` and renamed to its values (e.g. the
+        host's profile IDs). The reference must be mapped."""
+        if self.reference not in mapping:
+            raise ValueError("the reference configuration must be mapped")
+        if len(set(mapping.values())) != len(mapping):
+            raise ValueError("two configurations cannot share one name")
+        cases = [PairedCase(c.case_id, c.cluster, c.text,
+                            {mapping[k]: o for k, o in c.outcomes.items() if k in mapping}) for c in self.cases]
+        identities = {mapping[k]: v for k, v in self.identities.items() if k in mapping}
+        return self._rebuild(cases, mapping[self.reference], identities)
+
+    def without_cluster(self, cluster):
+        """The same evidence with one cluster removed, for honest leave-one-cluster-out validation."""
+        if cluster not in self.clusters:
+            raise ValueError(f"unknown cluster {cluster!r}")
+        return self._rebuild([c for c in self.cases if c.cluster != cluster], self.reference, self.identities)
+
+    def vector(self, case_id):
+        """The feature vector recorded for an evidence case."""
+        return self._vectors[case_id]
+
+    def reprice(self, tariffs):
+        """Evidence whose costs are recomputed from measured tokens and the host's tariffs.
+
+        ``tariffs`` maps configuration IDs to a ``ModelProfile`` or a deployment exposing ``profile`` and an
+        optional ``cache_write_price``. Configurations without a tariff keep their recorded costs."""
+        def charge(key, o):
+            if key not in tariffs:
+                return o
+            target = tariffs[key]
+            profile = getattr(target, "profile", target)
+            return o.priced(profile, getattr(target, "cache_write_price", None))
+
+        cases = [PairedCase(c.case_id, c.cluster, c.text, {k: charge(k, o) for k, o in c.outcomes.items()})
+                 for c in self.cases]
+        return self._rebuild(cases, self.reference, self.identities)
 
     def __setattr__(self, name, value):
         raise AttributeError("ContextualEvidence is immutable; build a new one")
@@ -640,7 +722,8 @@ class ContextualEvidence:
                 _, net, _ = self._bound(a, lambda i: int(o_ref[i].accepted) - int(obs[i].accepted))
                 _, gross, _ = self._bound(a, lambda i: int(o_ref[i].accepted and not obs[i].accepted))
                 quality, gross = min(1.0, max(0.0, ref_rate + mean_d)), min(1.0, gross)
-            if effective + 1e-9 < self.min_clusters:
+            # The reference is always assessed, so a thin neighborhood keeps it rather than failing.
+            if config != ref and effective + 1e-9 < self.min_clusters:
                 continue
             calls = math.fsum(a[i] * obs[i].calls for i in a)
             known = all(obs[i].output_tokens is not None for i in a)
@@ -672,5 +755,7 @@ def _cluster_mean_var(groups, n):
     """Mean over all items and its cluster-robust (CR1) variance; never below half a discordant pair."""
     mean = math.fsum(sum(v) for v in groups.values()) / n
     g = len(groups)
+    if g < 2:
+        return mean, math.inf  # one cluster cannot estimate between-cluster variance
     var = math.fsum((sum(v) - len(v) * mean) ** 2 for v in groups.values()) / n ** 2 * g / (g - 1)
     return mean, max(var, 0.25 / n ** 2)

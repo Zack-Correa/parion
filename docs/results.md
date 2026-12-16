@@ -42,48 +42,58 @@ tokens per call (p90 16,137), against 236 at medium, for one more accepted task 
 
 ## What Parion learned by itself
 
-The replay uses the workflows above as evidence. For each of the 14 families, Parion sees only the other 13:
+The measurements above ship with the library. `examples/pretrained_replay.py` reproduces this section from the
+installed package:
 
-1. Every task is described once by a decision model through the library's `SystemOneClient` and
-   `DecisionFeaturizer`, using the `SOFTWARE_TASKS_V1` questionnaire (196 of 196 calls succeeded, median
-   0.49 s, about 4,600 input tokens each).
-2. `GeneralistEngine.calibrate` chooses the policy on the 13 training families, deciding each of their tasks
-   with the production code path while holding out one family at a time.
-3. `GeneralistEngine.decide` chooses a configuration for each task of the held-out family.
+1. Every task carries a feature vector from the Jev System One model (`jev-1.14.0`) answering the
+   `SOFTWARE_TASKS_V1` questionnaire: 196 of 196 calls succeeded, median 0.19 s, about 820 input tokens each
+   (about US$ 0.00003 per task at the US$ 0.042 per million list price).
+2. For each of the 14 projects, `GeneralistEngine.calibrate` chooses the policy on the other 13, deciding each
+   of their tasks with the production code path while holding out one project at a time.
+3. `GeneralistEngine.decide` chooses a configuration for each task of the held-out project.
 4. The choice is scored with what that configuration really did on that task.
 
-Costs include the decision model whenever the calibrated policy uses it, priced at a public System One list
-price of US$ 0.042 per million input tokens (about US$ 0.0002 per task). `Preferences(mode="savings")`.
+Costs are recomputed from measured tokens with the illustrative tariffs in the example; same-model effort
+comparisons are essentially independent of them. Model time is summed over all workflows, and the saving per
+1,000 premium calls divides the total time saved, decision model included, by the premium's total calls.
+`Preferences(mode="savings")`, Student t bounds.
 
-| Premium | Contract | Policies chosen over 14 folds | Accepted vs premium (95% CI) | Losses / gains | Net cost | Mean model time |
-| --- | --- | --- | ---: | ---: | ---: | ---: |
-| Opus 5.5 max | 6 pp (default), t bounds | one rule in 14 (Opus medium 79%, Sonnet medium 21%) | −1.5 pp (−5.6 to +1.5) | 5 / 2 | **−96%** | 232 s → 10 s |
-| Opus 5.5 max | 5 pp, t bounds | premium in 12, one rule in 1, per task in 1 | −2.0 pp (−5.6 to 0.0) | 4 / 0 | −13% | 232 s → 202 s |
-| Opus 5.5 max | 5 pp, z bounds | one rule in 14 (Opus medium 93%) | −0.5 pp (−4.1 to +2.0) | 3 / 2 | −95% | 232 s → 10 s |
-| Sol extra-high | 5 pp, t bounds | per task in 12, one rule in 2 | −2.6 pp (−4.6 to −1.0) | 5 / 0 | **−40%** | 12 s → 10 s |
-| Sol extra-high | 5 pp, z bounds | per task in 12, one rule in 2 | −2.6 pp (−4.6 to −1.0) | 5 / 0 | −44% | 12 s → 10 s |
+### One rule or the premium (no decision model)
 
-Mean model time is shown here because policies mix configurations; the premium means are 232 s (Opus max) and
-12 s (Sol extra-high).
+| Premium | Contract | Policies over 14 folds | Choices | Accepted vs premium (95% CI) | Cost | Provider time | Saved per 1,000 premium calls |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| Opus 5.5 max | 6 pp (default) | one rule 14 | Opus medium 79%, Sonnet medium 21% | −1.5 pp (−5.6 to +1.5) | **−96%** | 45,429 s → 1,882 s | **868 min** |
+| Opus 5.5 max | 5 pp | premium 13, one rule 1 | Opus max 93%, Sonnet medium 7% | −1.5 pp (−4.6 to 0.0) | −10% | 45,429 s → 40,984 s | 89 min |
+| Sol extra-high | 5 pp | one rule 12, premium 2 | Sol medium 86%, Sol extra-high 14% | −2.0 pp (−4.6 to 0.0) | **−40%** | 2,301 s → 1,295 s | 21 min |
+| Sol extra-high | 6 pp (default) | one rule 9, premium 5 | Sol medium 64%, Sol extra-high 36% | −1.0 pp (−2.6 to 0.0) | −29% | 2,301 s → 1,587 s | 15 min |
 
-### Reading the Opus rows
+### Per-task policies allowed to compete (Jev features)
 
-All three Opus-medium losses come from a single family. With that family in the training set, the realized
-net loss of the one-rule policy in calibration is 5.2 points under Student t bounds, just above a 5-point
-margin, so Parion keeps the premium. With the library's 6-point default, or with large-sample z bounds, it
-settles on Opus medium for every task. The difference between those rows is the risk contract, not the
-method. Only more project families narrow the bound.
+| Premium | Contract | Policies over 14 folds | Accepted vs premium (95% CI) | Cost | Saved per 1,000 premium calls |
+| --- | --- | --- | ---: | ---: | ---: |
+| Opus 5.5 max | 5 pp | per task 11, one rule 1, premium 2 | −2.0 pp (−5.6 to 0.0) | −45% | 392 min |
+| Opus 5.5 max | 6 pp | one rule 14 | −1.5 pp (−5.6 to +1.5) | −96% | 868 min |
+| Sol extra-high | 5 pp | per task 12, one rule 2 | −3.1 pp (−5.6 to −1.0) | −39% | 12 min |
+| Sol extra-high | 6 pp | one rule 9, per task 5 | −2.6 pp (−5.1 to −0.5) | −42% | 18 min |
 
-### Price of the decision model
+### Reading the results
 
-Per-task routing pays for the decision model; one rule and the premium do not. On the Sol side, calibration
-kept per-task routing up to about US$ 0.25 per million input tokens and switched by itself to one rule (Sol
-medium) or to the premium from about US$ 1 per million.
+- **One rule carries the value.** Per-task routing with Jev features did not beat one rule on these tasks.
+  Where it was chosen, its lower confidence bound fell below a 5-point margin. With these features, per-task
+  routing is an option the calibration can choose, not the source of the savings.
+- **The Opus result depends on the contract.** All three Opus-medium losses come from one project. With that
+  project in training, the held-out loss of the one-rule policy is just above 5 points under Student t
+  bounds, so a strict 5-point contract keeps the premium. The library's 6-point default settles on one rule.
+  The difference is the risk contract, not the method; only more projects narrow the bound.
+- **A looser contract is not always cheaper.** At 6 points a cheaper, riskier configuration enters the rule in
+  some folds, and the held-out check rejects that rule more often (Sol: premium kept in 5 folds instead of 2).
 
-| Decision model, US$ per million input tokens | 0 | 0.042 | 0.25 | 1 | 3 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Sol extra-high: net cost | −41% | −40% | −34% | −34% | −34% |
-| Policy in most folds | per task | per task | per task | one rule | one rule |
+### Repricing
+
+Costs in the pack are recomputed from token counts. With the round's own tariffs, token repricing reproduced
+the recorded charges within 0.03% for the Anthropic configurations and within 7% for the OpenAI ones (median
+0% to 5%); two max-effort workflows include failed calls whose usage was not reported, which slightly
+understates the premium's cost.
 
 ## Sensitivity of the primary comparison
 
@@ -106,6 +116,8 @@ four comparisons does not; no multiplicity strategy was preregistered.
   chosen while analyzing these tasks. Only a frozen policy on new tasks gives an unbiased estimate.
 - **Replay, not live.** Decisions are real; outcomes come from a completed round. Parion has not yet decided
   live on a new workload.
+- **Coverage of the pack.** Six configurations of four models on one agent harness. Other models, efforts or
+  workloads need your own measurements.
 - **One agent, one tool set.** Results may not transfer to other agents, prompts or task mixes.
 - **Three tasks with a suspect oracle.** All six configurations failed the same hidden tests on three tasks of
   one family, which points to broken or ambiguous tests. They do not change paired differences.

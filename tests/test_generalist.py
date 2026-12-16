@@ -318,3 +318,24 @@ class GeneralistTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(receipt.cost_microusd, 28)
         self.assertEqual(self.ledger.balance(state.id).spent, 49)
+
+
+class MappingResponseTests(unittest.IsolatedAsyncioTestCase):
+    async def test_identity_is_checked_on_decoded_json_responses(self):
+        async def send(**body):
+            return {"model": "someone-else", "reasoning": {"effort": "high"}, "status": "completed"}
+
+        adapter = NativeAdapter("responses", send, lambda r, p: ServingReceipt(r, 1), lambda p, body: 10,
+                                {"reasoning.effort": ("high",)})
+        profile = ModelProfile("x", "m", max_input_tokens=1000, max_output_tokens=100, input_price=1,
+                               output_price=1, execution=InferenceConfig("responses", "m", "reasoning.effort", "high"))
+        prepared = adapter.prepare(profile, Invocation("hello"), 100)
+        receipt = await adapter.execute(prepared, profile, "a1")
+        self.assertEqual(receipt.actual_config, ("someone-else", "unrecognized"))
+
+        async def other_effort(**body):
+            return {"model": "m", "reasoning": {"effort": "low"}}
+
+        adapter = replace(adapter, create=other_effort)
+        receipt = await adapter.execute(prepared, profile, "a2")
+        self.assertEqual(receipt.actual_config, ("m", "low"))

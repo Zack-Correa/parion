@@ -7,8 +7,9 @@ knows which tasks can safely run on less. Parion decides that from evidence. It 
 you authorize with the premium one you would otherwise always use, keeps the premium where the evidence says
 it matters, and switches where a cheaper configuration delivers the same accepted work.
 
-It decides **locally**, needs **no prompt labels**, and enforces a **quality contract** and a **hard budget**
-on every call.
+It ships **pretrained**: the measurements below are packaged with the library, so a clean install calibrates
+on them in a fraction of a second, with no measurement campaign and no inference. It decides **locally**,
+needs **no prompt labels**, and applies a **quality contract** and a **hard budget** on every call.
 
 ## Measured on 1,176 agent workflows
 
@@ -25,19 +26,24 @@ gateway time per workflow.
 
 ### What Parion chose by itself
 
-In a leave-one-project-out replay of the same workflows, Parion calibrated its own policy on 13 projects and
-decided every task of the 14th. Costs include the decision model that describes each task, priced at a public
-System One list price (about US$ 0.0002 per task).
+Reproducible from the installed package with `python examples/pretrained_replay.py`: for each of the 14
+projects, Parion calibrates on the packaged evidence of the other 13 and decides every task of the held-out
+one, scored with what that configuration really did.
 
-| Premium | Quality contract | What Parion learned | Accepted work vs premium | **Net cost** | **Mean model time** |
+| Premium | Quality contract | What Parion learned | Accepted work vs premium | **Cost** | **Model time saved per 1,000 premium calls** |
 | --- | --- | --- | ---: | ---: | ---: |
-| Opus 5.5, max | 6 pp (library default) | One rule: Opus medium | −1.5 pp (−5.6 to +1.5) | **−96%** | **232 s → 10 s** |
-| Opus 5.5, max | 5 pp, strict | Keep the premium in 12 of 14 folds | −2.0 pp (−5.6 to 0.0) | −13% | 232 s → 202 s |
-| Sol, extra-high | 5 pp | Per-task routing in 12 of 14 folds | −2.6 pp (−4.6 to −1.0) | **−40%** | 12 s → 10 s |
+| Opus 5.5, max | 6 pp (library default) | One rule in 14 of 14 folds | −1.5 pp (−5.6 to +1.5) | **−96%** | **868 min** |
+| Opus 5.5, max | 5 pp, strict | Keep the premium in 13 of 14 folds | −1.5 pp (−4.6 to 0.0) | −10% | 89 min |
+| Sol, extra-high | 5 pp | One rule (Sol medium) in 12 of 14 folds | −2.0 pp (−4.6 to 0.0) | **−40%** | 21 min |
 
-Parion is not told whether to route per task or to settle on one configuration. It finds out. When one rule
-is as good, it uses one rule and skips the decision model. When the evidence cannot guarantee the contract,
-it keeps the premium. [Full results, method and limits](docs/results.md)
+The one rule is the cheapest configuration that clears the contract on the training projects, so it can
+differ between folds: at 6 pp it was Opus medium for 79% of tasks and Sonnet medium for 21%. Model time is
+summed over all workflows before dividing by the premium's calls. Costs use the illustrative tariffs in the
+example; same-model effort comparisons do not depend on them.
+
+Parion is not told whether to route per task, settle on one configuration or keep the premium. It finds out,
+and a fixed configuration chosen this way is a legitimate result. Per-task routing with a decision model was
+tested too and did not beat one rule on these tasks. [Full results, method and limits](docs/results.md)
 
 > These are offline results on synthetic, mostly easy tasks, and the method was tuned on the same population.
 > A live, frozen-policy evaluation on new workloads is the next step. Measure on your own workload before
@@ -46,14 +52,16 @@ it keeps the premium. [Full results, method and limits](docs/results.md)
 ## How it works
 
 ```text
-measured workflows ──► ContextualEvidence ──► GeneralistEngine.calibrate ──► policy
-(your tasks × configs)    paired outcomes        decides held-out projects     reference | one rule | per task
-                                                  with its own gates
+packaged or your own ──► ContextualEvidence ──► GeneralistEngine.calibrate ──► policy
+measured workflows        paired outcomes,        decides held-out projects     reference | one rule | per task
+                          repriced to your tariffs  with its own gates
 task ──► decision model (only for per-task policies) ──► features ──► decide / serve ──► provider
 ```
 
-1. **Evidence.** Each measured task records, per configuration, whether the work was accepted, what it cost
-   and how long it took. Tasks from the same project are grouped, because they are not independent.
+1. **Evidence.** Each measured task records, per configuration, whether the work was accepted, the tokens it
+   used and how long it took. Costs are recomputed with your tariffs. Evidence is bound to the exact model,
+   revision and effort it was measured on, and tasks from the same project are grouped because they are not
+   independent.
 2. **Calibration.** The engine holds out one project at a time, decides those tasks exactly as it would in
    production, and scores each decision with what really happened. It compares keeping the premium, one rule
    for every task, and per-task neighborhoods, and serves the simplest policy that does as well.
@@ -66,24 +74,24 @@ task ──► decision model (only for per-task policies) ──► features �
 ## Quick start
 
 ```sh
-python -m pip install "parion @ git+https://github.com/Zack-Correa/parion@v0.3.0rc1"
-python examples/contextual_calibration.py   # offline walk-through, from a source checkout
+python -m pip install "parion @ git+https://github.com/Zack-Correa/parion@v0.3.0rc2"
 ```
 
 ```python
-from parion import ContextualEvidence, GeneralistEngine, Preferences
+from parion import GeneralistEngine, Preferences
 
-evidence = ContextualEvidence(cases, reference="opus/max", vectors=vectors)
-engine = GeneralistEngine(deployments, reference="opus/max", max_output_tokens=64_000,
-                          preferences=Preferences(mode="savings"), contextual=evidence)
-engine.calibrate(lambda case: case_invocation(case), decision_cost_microusd=200)
+# deployments: your ModelProfile + adapter for each configuration, with your tariffs
+engine = GeneralistEngine.pretrained(deployments, reference="opus/max", max_output_tokens=64_000,
+                                     preferences=Preferences(mode="savings"))
+print(engine.calibration.policy)          # "global": one cheaper configuration for every task
 
-features = await featurizer.features(task) if engine.needs_features else None
-choice, receipt, session = await engine.serve(task, session=session, ledger=ledger,
-                                              attempt_id=attempt_id, features=features)
+choice, receipt, session = await engine.serve(task, session=session, ledger=ledger, attempt_id=attempt_id)
 print(choice.profile.id, choice.reason)
 ```
 
+The packaged evidence covers Claude Opus 5.5 (max, medium), Claude Sonnet 5.5 (medium), GPT-6.2 Sol
+(extra-high, medium) and GPT-5.6 Luna (low), matched to your deployments by exact model and effort. For other
+configurations or workloads, measure your own and pass them as `ContextualEvidence`.
 [Getting started](docs/getting-started.md) walks through deployments, adapters, the ledger and sessions.
 
 ## Built for production use
@@ -98,7 +106,8 @@ print(choice.profile.id, choice.reason)
 - **Explainable.** Every decision returns the estimates, the Pareto frontier, each excluded configuration with
   all its reasons, the reserved bound and the expected utility gain. Calibration returns every policy's score.
 - **Safe by default.** No evidence, weak evidence or a failed check keeps the premium, with the reason.
-  Billed identities that differ from the selection are quarantined.
+  Evidence measured on another model, revision or effort is refused. Billed identities that differ from the
+  selection are quarantined.
 
 ## Documentation
 

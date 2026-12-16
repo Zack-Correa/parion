@@ -64,9 +64,17 @@ declare `extra_fee_bound` for per-request fees, and keep the output cap enforced
 
 ## Decision-model calls
 
-The decision model that produces task features is called by your host, not by the engine. Account for it in
-your own metering, and pass its per-task price to `GeneralistEngine.calibrate` so calibration only chooses
-per-task routing when it pays for itself.
+The decision model that produces task features is called by your host, not by the engine, and the engine's
+reservations do not include it. To keep it inside the same purse, reserve and settle it as its own attempt:
+
+```python
+ledger.reserve_dispatch(session_id, f"{attempt_id}/decision", decision_bound_microusd)
+features = await featurizer.features(task_text)
+ledger.settle(session_id, f"{attempt_id}/decision", inference_cost=decision_charge_microusd)
+```
+
+Pass its per-task price to `calibrate` (or `pretrained`) so calibration only chooses per-task routing when it
+pays for itself. With the default pretrained policy no decision model is called at all.
 
 ## Side effects
 

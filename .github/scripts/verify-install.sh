@@ -11,7 +11,7 @@ for artifact in "$artifacts"/*.whl "$artifacts"/*.tar.gz; do
     py="$envdir/bin/python"
     "$py" -m pip install "$artifact"
     "$py" "$root/.github/scripts/test_install.py" core
-    for example in generalist_acceptance contextual_calibration; do
+    for example in generalist_acceptance contextual_calibration pretrained_replay; do
         "$py" "$root/examples/$example.py"
     done
     "$py" "$root/examples/generalist_live.py" --help

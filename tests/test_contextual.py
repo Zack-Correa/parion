@@ -305,6 +305,22 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaises(AttributeError):
             ev.z = 1.0
 
+    def test_reference_survives_a_neighborhood_from_too_few_clusters(self):
+        cases, vectors = build_cases()
+        ev = ContextualEvidence(cases, "ref", vectors, min_clusters=7)
+        found = ev.assess(Embedding(SPACE, (1.0, 0.0)), Neighborhood(5))
+        self.assertEqual(set(found), {"ref"})
+
+    def test_reference_survives_strongly_unbalanced_clusters(self):
+        cases = [PairedCase(f"a{i}", "big", None, {"ref": Observation(True, 10, 1.0), "alt": Observation(True, 1, 1.0)})
+                 for i in range(100)]
+        cases += [PairedCase(f"s{g}", f"small{g}", None, {"ref": Observation(True, 10, 1.0),
+                                                             "alt": Observation(True, 1, 1.0)}) for g in range(3)]
+        vectors = {c.case_id: Embedding(SPACE, (1.0, 0.01 * (i + 1))) for i, c in enumerate(cases)}
+        found = ContextualEvidence(cases, "ref", vectors).assess(None)
+        self.assertEqual(set(found), {"ref"})
+        self.assertLess(found["ref"].clusters, 3)
+
     def test_effective_clusters_count_unequal_weight(self):
         cases, vectors = build_cases()
         ev = ContextualEvidence(cases, "ref", vectors)
@@ -380,6 +396,14 @@ class Adapter:
         return ServingReceipt("ok", 5, (profile.id, profile.revision))
 
 
+IDENTITIES = {"ref": InferenceConfig("messages", "r", "output_config.effort", "max"),
+              "alt": InferenceConfig("messages", "a", "output_config.effort", "medium")}
+
+
+def evidence_for(cases, reference, vectors, **options):
+    return ContextualEvidence(cases, reference, vectors, identities=IDENTITIES, **options)
+
+
 class EngineTests(unittest.IsolatedAsyncioTestCase):
     OPTIONS = (Neighborhood(), Neighborhood(30))
 
@@ -393,7 +417,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
                            execution=InferenceConfig("messages", "a", "output_config.effort", "medium"))
         self.deployments = (Deployment(ref, self.adapter), Deployment(alt, self.adapter))
         cases, vectors = build_cases()
-        self.evidence = ContextualEvidence(cases, "ref", vectors)
+        self.evidence = evidence_for(cases, "ref", vectors)
 
     def engine(self, evidence=None, calibrate=True, deployments=None, **options):
         app = GeneralistEngine(deployments or self.deployments, reference="ref", max_output_tokens=100,
@@ -431,15 +455,39 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         noisy = [PairedCase(c.case_id, c.cluster, c.text, dict(c.outcomes, alt=Observation(
             c.outcomes["alt"].accepted, 997 if int(c.cluster[1:]) % 2 == 0 else 1002, 2.0, 1, 40)))
             for c in cases]
-        app = self.engine(ContextualEvidence(noisy, "ref", vectors))
+        app = self.engine(evidence_for(noisy, "ref", vectors))
         cal = app.calibration
         self.assertLess(cal.scores["k=30"].loss, cal.scores["reference"].loss)
         self.assertGreater(cal.scores["reference"].loss_gap_se, 0)
         self.assertEqual(cal.policy, "reference")
 
+    def test_thin_evidence_keeps_the_reference_instead_of_failing(self):
+        cases, vectors = build_cases()
+        app = GeneralistEngine(self.deployments, reference="ref", max_output_tokens=100,
+                               preferences=Preferences(mode="savings", max_net_loss=0.05),
+                               contextual=evidence_for(cases, "ref", vectors, min_clusters=7))
+        cal = app.calibrate(lambda case: "Fix the bug.", neighborhoods=(Neighborhood(5),))
+        self.assertEqual(cal.policy, "reference")
+        d = app.decide("Fix the bug.", Session("s"), budget=10**9)
+        self.assertEqual(d.profile.id, "ref")
+
+    def test_an_unmeasured_choice_counts_as_a_failure(self):
+        # 'alt' looks perfect where measured but was measured on only some tasks.
+        cases, vectors = build_cases(hard=0, easy=6)
+        partial = [PairedCase(c.case_id, c.cluster, c.text, c.outcomes if not c.case_id.endswith("-5")
+                              else {"ref": c.outcomes["ref"]}) for c in cases]
+        app = GeneralistEngine(self.deployments, reference="ref", max_output_tokens=100,
+                               preferences=Preferences(mode="savings", max_net_loss=0.05),
+                               contextual=evidence_for(partial, "ref", vectors, min_coverage=0.5))
+        cal = app.calibrate(lambda case: "Fix the bug.", neighborhoods=(Neighborhood(),))
+        score = cal.scores["global"]
+        self.assertEqual((score.scored, score.unmeasured), (48, 8))
+        self.assertAlmostEqual(score.acceptance, 40 / 48)
+        self.assertFalse(score.passed)
+
     def test_calibration_discovers_a_single_rule_when_everyone_agrees(self):
         cases, vectors = build_cases(hard=0, easy=6)
-        app = self.engine(ContextualEvidence(cases, "ref", vectors))
+        app = self.engine(evidence_for(cases, "ref", vectors))
         self.assertEqual(app.calibration.policy, "global")
         self.assertFalse(app.needs_features)
         self.assertEqual(app.decide("Fix the bug.", Session("s"), budget=10**9).profile.id, "alt")
@@ -466,7 +514,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         cases, vectors = build_cases()
         blind = [PairedCase(c.case_id, c.cluster, c.text, dict(c.outcomes, alt=Observation(
             c.outcomes["alt"].accepted, 100, 2.0))) for c in cases]
-        app = self.engine(ContextualEvidence(blind, "ref", vectors))
+        app = self.engine(evidence_for(blind, "ref", vectors))
         d = app.decide("Fix the bug.", Session("s"), budget=10**9, features=Embedding(SPACE, (1.0, 0.0)))
         self.assertEqual(d.profile.id, "alt")
         self.assertIsNone(d.estimates["alt"].output_tokens)
@@ -485,6 +533,39 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(d.excluded["new"], "insufficient_contextual_evidence")
         self.assertEqual(d.profile.id, "alt")
 
+    def test_evidence_must_match_the_registered_identity(self):
+        cases, vectors = build_cases()
+        with self.assertRaisesRegex(ValueError, "measured identity"):
+            self.engine(ContextualEvidence(cases, "ref", vectors))
+        wrong = dict(IDENTITIES, alt=InferenceConfig("messages", "a", "output_config.effort", "low"))
+        with self.assertRaisesRegex(ValueError, "another model, effort"):
+            self.engine(ContextualEvidence(cases, "ref", vectors, identities=wrong))
+        revised = dict(IDENTITIES, alt=InferenceConfig("messages", "a-v2", "output_config.effort", "medium"))
+        with self.assertRaisesRegex(ValueError, "another model, effort"):
+            self.engine(ContextualEvidence(cases, "ref", vectors, identities=revised))
+
+    def test_token_evidence_is_repriced_with_host_tariffs(self):
+        cases, vectors = build_cases()
+        tokens = [PairedCase(c.case_id, c.cluster, None, {k: Observation(
+            o.accepted, None, o.seconds, o.calls, output_tokens=1_000, input_tokens=10_000,
+            cache_read_tokens=0) for k, o in c.outcomes.items()}) for c in cases]
+        unpriced = evidence_for(tokens, "ref", vectors)
+        with self.assertRaisesRegex(ValueError, "reprice"):
+            self.engine(unpriced)
+        priced = unpriced.reprice({d.profile.id: d for d in self.deployments})
+        # ref: 10k input at 1 USD/M + 1k output at 10 USD/M = 0.02 USD; alt: a tenth of that
+        self.assertEqual(priced.cases[0].outcomes["ref"].cost_microusd, 20_000)
+        self.assertEqual(priced.cases[0].outcomes["alt"].cost_microusd, 2_000)
+        self.assertEqual(self.engine(priced).calibration.policy, "k=30")
+
+    def test_evidence_can_be_renamed_to_host_profile_ids(self):
+        cases, vectors = build_cases()
+        renamed = evidence_for(cases, "ref", vectors).rename({"ref": "premium", "alt": "standard"})
+        self.assertEqual((renamed.reference, renamed.configs), ("premium", ("premium", "standard")))
+        self.assertEqual(set(renamed.identities), {"premium", "standard"})
+        with self.assertRaisesRegex(ValueError, "reference"):
+            renamed.rename({"standard": "x"})
+
     def test_configuration_errors(self):
         with self.assertRaisesRegex(ValueError, "require contextual evidence"):
             self.engine().decide("x", Session("s"), budget=10**9, features=Embedding(SPACE, (1.0, 0.0)))
@@ -499,7 +580,7 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
             self.engine(self.evidence, calibrate=False).calibrate(lambda case: "x", neighborhoods=(Neighborhood(),) * 2)
         cases, vectors = build_cases()
         with self.assertRaisesRegex(ValueError, "another reference"):
-            self.engine(ContextualEvidence(cases, "alt", vectors))
+            self.engine(evidence_for(cases, "alt", vectors))
         with self.assertRaisesRegex(ValueError, "ContextualEvidence"):
             self.engine(object(), calibrate=False)
 
