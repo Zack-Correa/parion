@@ -8,7 +8,7 @@ your own measurements. Monetary values are integer micro-US dollars (µUSD); tar
 Python 3.11–3.14, no required dependencies.
 
 ```sh
-python -m pip install "parion @ git+https://github.com/Zack-Correa/parion@v0.3.0rc2"
+python -m pip install parion
 git clone https://github.com/Zack-Correa/parion && cd parion
 python examples/pretrained_replay.py        # reproduce the published replay from the packaged evidence
 python examples/contextual_calibration.py   # calibration and per-task decisions on synthetic evidence
@@ -182,6 +182,6 @@ All modes apply the same quality contract: `max_net_loss` (default 0.06) and `ma
 Messages deployment configured in a JSON file. It uses your normal provider credentials and can incur a charge.
 
 ```sh
-python -m pip install "parion[openai] @ git+https://github.com/Zack-Correa/parion@v0.3.0rc2" anthropic
+python -m pip install "parion[openai]" anthropic
 python examples/generalist_live.py --help
 ```

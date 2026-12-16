@@ -33,7 +33,7 @@ from .pretrained import pack_info, packaged_evidence
 from .profiles import InferenceConfig, ModelProfile
 from .transports import Invocation, NativeAdapter, Prepared, ServingReceipt, Unsupported
 
-__version__ = "0.3.0rc2"
+__version__ = "0.3.0"
 
 __all__ = [
     # engine

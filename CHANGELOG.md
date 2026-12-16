@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0
+
+Parion now does one thing: choose the model and reasoning effort for each task of an agent workflow from
+measured evidence, under a quality contract and a durable budget, and it ships that evidence.
+
+- **Pretrained.** `GeneralistEngine.pretrained` calibrates on the packaged `agentic-coding-v1` evidence (196
+  agent tasks, 14 projects, six configurations) with your tariffs, locally and with no inference.
+- **Self-calibrating contextual evidence.** The engine decides held-out projects with its own gates and
+  utility and serves the simplest qualifying policy: the reference, one rule for every task, or per-task
+  routing with any System One decision model.
+- **Identity-bound, repriceable evidence**, a smaller SDK (9 modules, no required dependencies), a durable
+  budget ledger and documentation built around reproducible results.
+- Since rc2: the PyPI description reflects the pretrained path and the one-rule Sol result, the evidence
+  encoding example passes identities, assessing evidence before repricing raises a descriptive error, and the
+  documentation states when the packaged evidence transfers to a workload.
+
+Details of the release candidates follow. [Migration from 0.2](COMPATIBILITY.md) · [Results](docs/results.md)
+
 ## 0.3.0rc2
 
 - **Pretrained.** The library ships the measured evidence behind the published results (`agentic-coding-v1`:

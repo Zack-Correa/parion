@@ -74,7 +74,7 @@ task ──► decision model (only for per-task policies) ──► features �
 ## Quick start
 
 ```sh
-python -m pip install "parion @ git+https://github.com/Zack-Correa/parion@v0.3.0rc2"
+python -m pip install parion
 ```
 
 ```python
