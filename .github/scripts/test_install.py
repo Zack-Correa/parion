@@ -24,13 +24,8 @@ def main():
 
     suite = unittest.defaultTestLoader.discover(str(root / "tests"))
     result = unittest.TextTestRunner(verbosity=1).run(suite)
-    http_tests = {
-        "test_integration.IntegrationTests.test_http_extra_request_shape",
-        "test_profiling.ProfilerTests.test_chat_probes_only_send_user_prompts_and_score_failure",
-    }
     skips = {test.id() for test, reason in result.skipped}
-    expected = set() if extras else http_tests
-    if not result.wasSuccessful() or skips != expected:
+    if not result.wasSuccessful() or skips:
         raise SystemExit(f"Verification failed; skipped tests: {sorted(skips)}")
 
 

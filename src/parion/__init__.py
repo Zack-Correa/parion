@@ -1,23 +1,51 @@
-"""Local-first capability and task based model routing."""
-from .optimizer import InferenceOptimizer, OptimizationDecision
-from .serving import ServingReceipt, serve_budgeted
-from .optimization_policy import OptimizationPolicy, Outcome, Workload
-from .optimization_calibration import CalibrationReceipt, CalibrationResult
-from .flows import Embedding, FlowAssessment, FlowCase, FlowPolicy
-from .budget import BudgetBalance, BudgetedRouter, SessionBudgetLedger, TurnConflict
-from .evaluation import CandidateOutput, EvaluationCase, EvaluationSuite, Grade, RegistrationReport
-from .profiles import Catalog, InferenceConfig, Measurement, ModelProfile, Task
-from .registry import RegistrationEvaluation, Registry
-from .routing import (RoutingSession, BrainstormSession, Classifier, Decision, Judgment, NoCompatibleModel, Policy, PolicyUnsatisfied,
-                      Request, Router, TurnDecision)
+"""Parion: evidence-based model and reasoning-effort selection for agent workflows."""
+
+from .budget import BudgetBalance, SessionBudgetLedger, TurnConflict
+from .contextual import (
+    DEFAULT_NEIGHBORHOODS,
+    SOFTWARE_TASKS_V1,
+    ContextualEstimate,
+    ContextualEvidence,
+    DecisionError,
+    DecisionFeaturizer,
+    Embedding,
+    Neighborhood,
+    Observation,
+    PairedCase,
+    Question,
+    Questionnaire,
+    SystemOneClient,
+)
+from .generalist import (
+    Choice,
+    ContextualCalibration,
+    Deployment,
+    GeneralistEngine,
+    IdentityMismatch,
+    PairedRisk,
+    PolicyScore,
+    PolicyUnsatisfied,
+    Preferences,
+    Session,
+    Signal,
+)
+from .pretrained import pack_info, packaged_evidence
+from .profiles import InferenceConfig, ModelProfile
+from .transports import Invocation, NativeAdapter, Prepared, ServingReceipt, Unsupported
+
+__version__ = "0.3.0"
 
 __all__ = [
-    "InferenceOptimizer", "OptimizationDecision", "OptimizationPolicy", "Outcome",
-    "Workload", "CalibrationReceipt", "CalibrationResult", "ServingReceipt", "serve_budgeted",
-    "InferenceConfig", "Embedding", "FlowAssessment", "FlowCase", "FlowPolicy",
-    "BudgetBalance", "BudgetedRouter", "SessionBudgetLedger", "TurnConflict",
-    "RoutingSession", "BrainstormSession", "CandidateOutput", "Catalog", "Classifier", "Decision", "EvaluationCase", "EvaluationSuite",
-    "Grade", "Judgment", "Measurement", "ModelProfile", "NoCompatibleModel", "Policy",
-    "PolicyUnsatisfied", "RegistrationEvaluation", "RegistrationReport", "Registry", "Request",
-    "Router", "Task", "TurnDecision",
+    # engine
+    "GeneralistEngine", "Deployment", "Preferences", "Session", "Choice", "PolicyUnsatisfied", "IdentityMismatch",
+    "Signal", "PairedRisk",
+    # contextual evidence and calibration
+    "ContextualEvidence", "ContextualEstimate", "Neighborhood", "DEFAULT_NEIGHBORHOODS", "PairedCase", "Observation",
+    "ContextualCalibration", "PolicyScore", "Embedding", "packaged_evidence", "pack_info",
+    # decision models
+    "Question", "Questionnaire", "SOFTWARE_TASKS_V1", "SystemOneClient", "DecisionFeaturizer", "DecisionError",
+    # catalog and transport
+    "ModelProfile", "InferenceConfig", "NativeAdapter", "Invocation", "Prepared", "ServingReceipt", "Unsupported",
+    # budget
+    "SessionBudgetLedger", "BudgetBalance", "TurnConflict",
 ]
