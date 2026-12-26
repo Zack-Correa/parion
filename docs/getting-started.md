@@ -102,6 +102,29 @@ engine = GeneralistEngine.pretrained(deployments, reference="opus/max", max_outp
                                      decision_seconds=0.2)
 ```
 
+### Several kinds of work
+
+Single-turn tasks, tool-using workflows and open-ended work have their own packs. `PackRouter.pretrained` takes
+the same arguments as `GeneralistEngine.pretrained` and returns a router with the same `decide` and `serve`:
+
+```python
+from parion import PackRouter, compatible_packs
+
+print(compatible_packs(deployments, "claude-opus-5-5", experimental=True))
+router = PackRouter.pretrained(deployments, reference="claude-opus-5-5", max_output_tokens=64_000)
+choice = router.decide(invocation, session, budget=budget)                 # packs chosen by the call's shape
+choice = router.decide(invocation, session, budget=budget, pack="single-turn-verifiable-v1")   # or named
+```
+
+Before relying on a router, look at what it will do: `router.preflight()` returns, for each kind of call, the
+configuration served and the reason, and for each engine its coverage, why every other configuration is blocked
+and whether it keeps the reference by construction. `GeneralistEngine.preflight()` does the same for one engine.
+
+To choose only the reasoning effort of a model you already picked, register just that model's efforts
+(`examples/effort_only.py`). [Evidence packs](evidence-packs.md) explains deciding and guard packs, `pool=True`
+and what each pack covers; [portable evidence](portable-evidence.md) covers deployments reached through another
+API.
+
 ## 5. Serve with a budget
 
 ```python

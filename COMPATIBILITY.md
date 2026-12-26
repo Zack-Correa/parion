@@ -3,6 +3,30 @@
 Parion 0.3 targets CPython 3.11–3.14 and uses only the standard library at runtime. The optional `http` and
 `openai` extras install client libraries for your own transports.
 
+## Upgrading from 0.3.0
+
+0.3.1 is additive. `GeneralistEngine.pretrained`, `packaged_evidence` and `pack_info` keep their defaults (the
+`agentic-coding-v1` pack) and decide exactly as in 0.3.0. New: `PackRouter`, `available_packs`,
+`compatible_packs`, `match_pack`, packaged pack IDs wherever a pack is accepted, `keep=` for sparsely measured
+configurations, and `Choice.packs` (empty outside the router). Packs whose configurations were measured on only
+part of their tasks now load the largest paired population instead of passing the partial coverage to the
+evidence; complete packs, such as `agentic-coding-v1`, are unaffected.
+
+Candidates are now chosen with simultaneous bounds and pessimistic ranking (`Preferences.selection` and
+`Preferences.ranking`). On `agentic-coding-v1` every decision is unchanged; on your own evidence,
+`Preferences(selection="per_candidate", ranking="expected")` restores the 0.3.0 selection.
+
+## Upgrading from a 0.3.1 release candidate
+
+0.3.1 is 0.3.1rc2 with a new version number and documentation: the code and packs are unchanged.
+
+From 0.3.1rc1, 0.3.1rc2 is additive in its API. Two defaults change how evidence is used: `Preferences.selection` is
+`"simultaneous"` and `Preferences.ranking` is `"pessimistic"`. Pass `selection="per_candidate", ranking="expected"`
+to reproduce 0.3.1rc1 decisions exactly. On the `agentic-coding-v1` pack both settings decide identically. The
+router now replaces a vetoed rule with the best admitted one (`Route.reason == "vetoed_rule_replaced"`). New:
+`preflight()` on engines and routers, `ContextualCalibration.fold_choices` (a field with a default), and
+`parion.portability` with `equivalences=` wherever a pack is matched.
+
 ## Upgrading from 0.2
 
 0.3 narrows Parion to one product: `GeneralistEngine` with contextual evidence, the durable ledger and native

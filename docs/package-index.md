@@ -22,6 +22,13 @@ choice, receipt, session = await engine.serve(task, session=session, ledger=ledg
 print(engine.calibration.policy, choice.profile.id, choice.reason)
 ```
 
-The packaged evidence covers Claude Opus 5.5 (max, medium), Claude Sonnet 5.5 (medium), GPT-6.2 Sol
-(extra-high, medium) and GPT-5.6 Luna (low). Python 3.11–3.14, no required runtime dependencies.
+The default packaged evidence covers Claude Opus 5.5 (max, medium), Claude Sonnet 5.5 (medium), GPT-6.2 Sol
+(extra-high, medium) and GPT-5.6 Luna (low). Since 0.3.1, packs for single-turn verifiable tasks, tool-using
+workflows and open-ended work cover 29 configurations of models from six providers, and `PackRouter` applies each
+pack only to the calls it describes. Run `preflight()` to inspect the calibrated policy before sending a request.
+
+In a frozen evaluation on 360 new synthetic tasks, the default router accepted 341 tasks versus 338 for Claude
+Opus 5.5 at its default effort. Estimated cost fell 37% under the evaluation tariffs and recorded response time
+fell 12%. The router recovered 12 tasks the reference missed and missed 9 the reference accepted. Results depend
+on your model catalog, prices and workload. Python 3.11–3.14, no required runtime dependencies.
 [Documentation, results and source](https://github.com/Zack-Correa/parion)

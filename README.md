@@ -100,6 +100,35 @@ It fits agentic coding work of similar difficulty; for much harder tasks, other 
 use a stricter `max_net_loss`, compare a sample against the premium, or measure your own evidence.
 [Getting started](docs/getting-started.md) walks through deployments, adapters, the ledger and sessions.
 
+## More kinds of work (0.3.1)
+
+Parion also ships packs for single-turn verifiable tasks (stable), tool-using business workflows and open-ended
+work (both experimental), measured on 29 configurations of models from six providers. `PackRouter` calibrates each
+pack on its own and applies it only to the calls it describes, by whether a call requires tools and whether it
+continues a conversation, so no prompt is classified. Experimental packs can veto a rule but never enable one,
+unless you opt in; a vetoed rule is replaced by the best rule every pack admits.
+
+```python
+from parion import PackRouter
+
+router = PackRouter.pretrained(deployments, reference="claude-opus-5-5", max_output_tokens=64_000)
+print(router.preflight().shapes)        # what the installed policy serves for each kind of call, and why
+choice = router.decide(invocation, session, budget=budget)
+```
+
+Since 0.3.1rc2 a configuration is chosen with bounds that hold for every candidate at once, so picking the
+cheapest of many cannot reward a lucky estimate; 0.3.1rc1 kept the premium on held-back templates for that
+reason. Register only one model's efforts and the same router chooses that model's reasoning effort
+([`examples/effort_only.py`](examples/effort_only.py)). Evidence measured through one endpoint can serve a
+deployment reached another way once a probe check demonstrates the equivalence
+([portable evidence](docs/portable-evidence.md)). [Evidence packs](docs/evidence-packs.md)
+
+In a frozen evaluation on 360 new synthetic tasks, the default router accepted 341 tasks versus 338 for Claude
+Opus 5.5 at its default effort. Estimated cost fell 37% under the evaluation tariffs and recorded response time
+fell 12%. The router recovered 12 tasks the reference missed and missed 9 the reference accepted. Results depend
+on your model catalog, prices and workload; run `preflight()` to inspect the calibrated policy before sending a
+request. [Results](docs/results.md#031-frozen-validation-on-new-templates)
+
 ## Built for production use
 
 - **No required dependencies.** Python 3.11–3.14, standard library only. You bring the HTTP and provider clients.
@@ -121,6 +150,7 @@ use a stricter `max_net_loss`, compare a sample against the premium, or measure 
 | --- | --- |
 | [Getting started](docs/getting-started.md) | Install, configure deployments, decide and serve, sessions |
 | [Contextual evidence](docs/contextual-evidence.md) | Questionnaires, decision models, neighborhoods, calibration, privacy |
+| [Evidence packs](docs/evidence-packs.md) | Packaged packs, the router, guard packs, pooling, paired populations |
 | [Decision engine](docs/decision-engine.md) | Quality gates, utility, preferences, exclusions, cold start |
 | [Serving and budget](docs/serving-and-budget.md) | Ledger, reservations, reconciliation, attempt IDs |
 | [Results](docs/results.md) | Experimental design, all configurations, replay, sensitivity, limits |

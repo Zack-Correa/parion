@@ -419,10 +419,10 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         cases, vectors = build_cases()
         self.evidence = evidence_for(cases, "ref", vectors)
 
-    def engine(self, evidence=None, calibrate=True, deployments=None, **options):
+    def engine(self, evidence=None, calibrate=True, deployments=None, preferences=None, **options):
         app = GeneralistEngine(deployments or self.deployments, reference="ref", max_output_tokens=100,
-                               preferences=Preferences(mode="savings", max_net_loss=0.05), contextual=evidence,
-                               **options)
+                               preferences=preferences or Preferences(mode="savings", max_net_loss=0.05),
+                               contextual=evidence, **options)
         if evidence is not None and calibrate:
             app.calibrate(lambda case: "Fix the bug.", neighborhoods=self.OPTIONS)
         return app
@@ -455,7 +455,10 @@ class EngineTests(unittest.IsolatedAsyncioTestCase):
         noisy = [PairedCase(c.case_id, c.cluster, c.text, dict(c.outcomes, alt=Observation(
             c.outcomes["alt"].accepted, 997 if int(c.cluster[1:]) % 2 == 0 else 1002, 2.0, 1, 40)))
             for c in cases]
-        app = self.engine(evidence_for(noisy, "ref", vectors))
+        # Expected-value ranking, so the local policy does save its few micro-dollars: the one-SE rule, not the
+        # pessimistic ranking, is what must keep the reference here.
+        app = self.engine(evidence_for(noisy, "ref", vectors),
+                          preferences=Preferences(mode="savings", max_net_loss=0.05, ranking="expected"))
         cal = app.calibration
         self.assertLess(cal.scores["k=30"].loss, cal.scores["reference"].loss)
         self.assertGreater(cal.scores["reference"].loss_gap_se, 0)

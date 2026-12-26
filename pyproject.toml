@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "parion"
-version = "0.3.0"
+version = "0.3.1"
 description = "Evidence-based model and reasoning-effort selection for agent workflows, with packaged evidence, a quality contract and a durable budget"
 readme = "docs/package-index.md"
 requires-python = ">=3.11"
@@ -40,4 +40,6 @@ where = ["src"]
 include = ["parion"]
 
 [tool.setuptools.package-data]
-parion = ["data/utility-v1.json", "data/generalist-v1.json", "data/agentic-coding-v1.json.gz"]
+parion = ["data/utility-v1.json", "data/generalist-v1.json", "data/agentic-coding-v1.json.gz",
+          "data/single-turn-verifiable-v1.json.gz", "data/agentic-workflows-v1.json.gz",
+          "data/open-ended-judged-v1.json.gz"]

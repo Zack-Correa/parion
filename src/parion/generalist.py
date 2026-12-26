@@ -109,10 +109,21 @@ class Preferences:
     failure_value: int = 5000
     max_net_loss: float = 0.06
     max_individual_loss: float = 0.16
+    # How measured evidence chooses among configurations (0.3.1rc2). "simultaneous": every configuration's
+    # bound holds for all candidates at once, so picking the cheapest of many cannot reward a lucky estimate;
+    # "per_candidate": each bound on its own (0.3.0 and 0.3.1rc1).
+    selection: str = "simultaneous"
+    # "pessimistic": candidates are ranked with their acceptance at its lower bound; "expected": at its point
+    # estimate (0.3.0 and 0.3.1rc1). The quality contract is the same either way.
+    ranking: str = "pessimistic"
 
     def __post_init__(self):
         if self.mode not in {"savings", "balanced", "speed"}:
             raise ValueError("unknown preference")
+        if self.selection not in {"simultaneous", "per_candidate"}:
+            raise ValueError("selection must be 'simultaneous' or 'per_candidate'")
+        if self.ranking not in {"pessimistic", "expected"}:
+            raise ValueError("ranking must be 'pessimistic' or 'expected'")
         for x in (self.premium_microusd, self.failure_value):
             integer(x, "utility amount")
         if self.value_per_second is not None:
@@ -159,6 +170,8 @@ class Choice:
     reasons: dict = field(default_factory=dict)
     # Diagnostics for the host. They never change the selected configuration.
     warnings: tuple = ()
+    # The evidence packs whose calibrated policies produced this choice (set by PackRouter).
+    packs: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -186,6 +199,8 @@ class ContextualCalibration:
     scores: MappingProxyType     # policy name ("reference", "global", "k=20", ...) -> PolicyScore
     decision_cost_microusd: int
     decision_seconds: float
+    # policy name -> configuration -> held-out tasks on which the fold's engine chose it (calibration folds)
+    fold_choices: MappingProxyType = field(default_factory=lambda: MappingProxyType({}))
 
     @property
     def needs_features(self):
@@ -194,6 +209,23 @@ class ContextualCalibration:
     @property
     def policy(self):
         return "reference" if self.neighborhood is None else self.neighborhood.name
+
+
+@dataclass(frozen=True)
+class PolicyReport:
+    """``GeneralistEngine.preflight``: the installed policy, inspected on its own evidence."""
+
+    policy: str                      # "reference", "global", "k=40+prior=20", ...
+    served: MappingProxyType         # configuration -> evidence tasks it would serve
+    coverage: float                  # share of evidence tasks that leave the reference
+    keeps_reference: bool            # the policy never switches: it keeps the reference by construction
+    global_rule: str                 # what one rule for every task would serve before the held-out check
+    reasons: tuple                   # why, when it keeps the reference
+    blocked: MappingProxyType        # configuration -> every reason it is excluded (global policies)
+    fold_choices: MappingProxyType   # how the calibration's held-out folds chose under the served policy
+    fold_divergence: float           # share of held-out choices that differ from the installed policy's
+    alternatives: MappingProxyType   # the same for every other candidate policy
+    scores: MappingProxyType         # candidate policy -> PolicyScore
 
 
 class IdentityMismatch(ValueError):
@@ -245,6 +277,14 @@ class GeneralistEngine:
                     raise ValueError(f"contextual evidence for {key} has no costs: reprice it with your tariffs")
         self.contextual = contextual
         self.calibration = None
+        self._served_context = None
+
+    @property
+    def _z(self):
+        """The normal multiplier of the evidence bounds under the host's selection preference."""
+        if self.contextual is None or self.preferences.selection != "simultaneous":
+            return None
+        return self.contextual.simultaneous_z()
 
     @property
     def needs_features(self):
@@ -253,20 +293,26 @@ class GeneralistEngine:
 
     @classmethod
     def pretrained(cls, deployments, *, reference, max_output_tokens, preferences=None, decision_space=None,
-                   decision_cost_microusd=0, decision_seconds=0.0, evidence_options=None, **options):
-        """An engine calibrated on the packaged evidence, with no measurement campaign and no inference.
+                   decision_cost_microusd=0, decision_seconds=0.0, evidence_options=None, pack=None, vectors=None,
+                   keep=(), equivalences=(), **options):
+        """An engine calibrated on an evidence pack, with no measurement campaign and no inference.
 
+        ``pack`` is the packaged agentic-coding evidence by default, another packaged pack ID
+        (``available_packs``), or a path or dict (``read_pack``). ``keep`` lists profile IDs whose evidence must
+        be kept when the pack measured them on only part of its tasks.
         Your deployments are matched to measured configurations by exact identity and repriced with your
         tariffs; calibration runs locally. Without ``decision_space`` only the reference and one rule for every
-        task compete, so no decision model is needed. Pass the packaged feature space (``pack_info()["space"]``)
-        when you can encode tasks with that decision model, with its price per task, to let per-task policies
-        compete too."""
+        task compete, so no decision model is needed. Pass the evidence's feature space when you can encode
+        tasks with that decision model, with its price per task, to let per-task policies compete too.
+        ``vectors`` (case ID to ``Embedding``) supplies or replaces the pack's features. ``equivalences`` lists
+        demonstrated ``parion.portability.Equivalence`` values for deployments that send another native identity."""
         from .pretrained import packaged_evidence
 
         deployments = tuple(deployments)
-        evidence = packaged_evidence(deployments, reference, **(evidence_options or {}))
+        evidence = packaged_evidence(deployments, reference, pack=pack, vectors=vectors, keep=keep,
+                                     equivalences=equivalences, **(evidence_options or {}))
         if decision_space is not None and decision_space != evidence.space:
-            raise ValueError(f"packaged vectors are in {evidence.space!r}, not {decision_space!r}")
+            raise ValueError(f"the evidence vectors are in {evidence.space!r}, not {decision_space!r}")
         engine = cls(deployments, reference=reference, max_output_tokens=max_output_tokens,
                      preferences=preferences, contextual=evidence, **options)
         engine.calibrate(neighborhoods=DEFAULT_NEIGHBORHOODS if decision_space else (Neighborhood(),),
@@ -310,6 +356,7 @@ class GeneralistEngine:
         unbounded = 2 ** 62
 
         per_case = {}
+        z = self._z
 
         def score(name, picks, local):
             # A choice without a measured outcome is neither a success nor dropped: it counts as a failure
@@ -349,19 +396,30 @@ class GeneralistEngine:
                 passed=net <= pref.max_net_loss and gross <= pref.max_individual_loss,
                 scored=n, unmeasured=unmeasured)
 
+        fold_choices = {"reference": MappingProxyType({ref: len(evidence.cases)})}
         scores = {"reference": score("reference", [(c, ref) for c in evidence.cases], False)}
         scores["reference"] = replace(scores["reference"], passed=True)
         by_name = {"reference": None}
         for option in options:
             picks = []
+            shared = {}   # a global option ignores task features: one assessment per held-out cluster
             for c in evidence.cases:
                 fold = folds[c.cluster]
-                context = evidence._estimates(fold, evidence._raw[c.case_id], option)
+                if option.local:
+                    context = evidence._estimates(fold, evidence._raw[c.case_id], option, z)
+                else:
+                    if c.cluster not in shared:
+                        shared[c.cluster] = evidence._estimates(fold, None, option, z)
+                    context = shared[c.cluster]
                 choice, _ = self._plan(calls[c.case_id], Session(f"calibration-{c.case_id}"),
                                        budget=unbounded, _context=context)
                 picks.append((c, choice.profile.id))
             scores[option.name] = score(option.name, picks, option.local)
             by_name[option.name] = option
+            counts = {}
+            for _, k in picks:
+                counts[k] = counts.get(k, 0) + 1
+            fold_choices[option.name] = MappingProxyType(dict(sorted(counts.items(), key=lambda kv: -kv[1])))
         def simplicity(name):
             option = by_name[name]
             if option is None:
@@ -386,7 +444,9 @@ class GeneralistEngine:
                     if scores[name].loss <= scores[lowest].loss + scores[name].loss_gap_se),
                    key=simplicity)
         self.calibration = ContextualCalibration(
-            by_name[best], MappingProxyType(scores), decision_cost_microusd, decision_seconds)
+            by_name[best], MappingProxyType(scores), decision_cost_microusd, decision_seconds,
+            MappingProxyType(fold_choices))
+        self._served_context = None
         return self.calibration
 
     def _plan(self, call, session, *, budget, allowed=None, cache_tokens=0, features=None, _context=None):
@@ -405,9 +465,16 @@ class GeneralistEngine:
                 chosen = Neighborhood()
             elif chosen.local and features is None:
                 raise ValueError("the calibrated contextual policy needs task features")
-            context = self.contextual.assess(features if chosen.local else None, chosen)
-            if kept_reference:
-                context = {self.reference: context[self.reference]}
+            if chosen.local:
+                context = self.contextual.assess(features, chosen, z=self._z)
+            else:
+                # The served global rule (or the kept reference) does not depend on the task: assess it once.
+                if self._served_context is None:
+                    served = self.contextual.assess(None, chosen, z=self._z)
+                    if kept_reference:
+                        served = {self.reference: served[self.reference]}
+                    self._served_context = served
+                context = self._served_context
         call = Invocation(call) if isinstance(call, str) else call
         instruction = call.prompt
         if call.history and len(instruction) < 100 and not represent(instruction).axes:
@@ -531,6 +598,15 @@ class GeneralistEngine:
             raise PolicyUnsatisfied(f"cannot evaluate authorized reference: {excluded}")
         reasons = {key: [why] for key, why in excluded.items()}
         points = {}
+        # Ranking quality: the point estimate, or with pessimistic ranking the lower bound the paired evidence
+        # gives (reference acceptance minus the net-loss bound). Choice.estimates keep the point estimates.
+        rank_quality = {}
+        for key, row in rows.items():
+            q = row.quality
+            if (pref.ranking == "pessimistic" and key != self.reference and row.evidence == "contextual_paired"
+                    and row.net_upper is not None):
+                q = min(row.quality, max(0.0, base.quality - row.net_upper))
+            rank_quality[key] = q
         for key, row in rows.items():
             if key != self.reference:
                 problems = self._problems(self.catalog[key], row, ref, base)
@@ -543,7 +619,7 @@ class GeneralistEngine:
                     continue
             elif key in excluded:
                 continue
-            points[key] = (1 - row.quality, row.cost, row.seconds)
+            points[key] = (1 - rank_quality[key], row.cost, row.seconds)
         for key in unrepresentable:
             # Diagnostic only: would evidence also have blocked this candidate? The
             # reference's prepared input stands in for the unrepresentable one.
@@ -586,12 +662,13 @@ class GeneralistEngine:
             k for k, p in points.items() if not any(dominates(o, p) for o in points.values())
         )
 
-        def loss(row):
+        def loss(row, quality=None):
+            quality = row.quality if quality is None else quality
             return (
-                row.cost + pref.failure_value * (1 - row.quality) + pref.time_value * (row.seconds or 0)
+                row.cost + pref.failure_value * (1 - quality) + pref.time_value * (row.seconds or 0)
             )
 
-        winner = min(frontier, key=lambda k: (loss(rows[k]), k != self.reference, k))
+        winner = min(frontier, key=lambda k: (loss(rows[k], rank_quality[k]), k != self.reference, k))
         reason = "maximum_expected_utility"
         if winner == self.reference:
             reason = "reference_under_utility" if len(points) > 1 else "reference_only_eligible"
@@ -657,6 +734,54 @@ class GeneralistEngine:
 
     def decide(self, call, session, *, budget, **constraints):
         return self._plan(call, session, budget=budget, **constraints)[0]
+
+    def preflight(self, call=None):
+        """What the installed policy will do, before any traffic or reserved validation (``PolicyReport``).
+
+        It decides ``call`` (a generic one by default) with the calibrated policy, and reports the configuration
+        served, why every other configuration is excluded, the coverage the policy reaches on its own evidence,
+        how the held-out folds of the calibration chose, and whether the policy keeps the reference by
+        construction."""
+        if self.calibration is None:
+            raise ValueError("calibrate before a preflight")
+        cal, ev = self.calibration, self.contextual
+        call = Invocation("Complete the task.") if call is None else call
+        served = {}
+        if cal.needs_features:
+            for c in ev.cases:
+                k = self.decide(call, Session("preflight"), budget=2 ** 62, features=ev.vector(c.case_id)).profile.id
+                served[k] = served.get(k, 0) + 1
+            choice = None
+        else:
+            choice = self.decide(call, Session("preflight"), budget=2 ** 62)
+            served[choice.profile.id] = len(ev.cases)
+        total = sum(served.values())
+        coverage = 1 - served.get(self.reference, 0) / total
+        name = cal.policy
+        folds = dict(cal.fold_choices.get(name, {}))
+        main = max(served, key=served.get)
+        fold_total = sum(folds.values()) or 1
+        divergence = 1 - folds.get(main, 0) / fold_total if folds else 0.0
+        alternatives = {n: dict(v) for n, v in cal.fold_choices.items() if n != name}
+        # The global rule as the evidence alone would pick it, before the held-out policy check.
+        rule, _ = self._plan(call, Session("preflight"), budget=2 ** 62, _context=ev.assess(None, z=self._z))
+        blocked = {k: tuple(v) for k, v in rule.reasons.items() if k != rule.profile.id}
+        failing = {n: (round(s.net_upper, 4), round(s.gross_upper, 4)) for n, s in cal.scores.items()
+                   if not s.passed}
+        why = ()
+        if coverage == 0:
+            why = tuple(f"{n} failed held-out validation: net loss bound {net:.3f} > {self.preferences.max_net_loss}"
+                        f" or individual loss bound {gross:.3f} > {self.preferences.max_individual_loss}"
+                        for n, (net, gross) in failing.items())
+            if rule.profile.id == self.reference:
+                why += ("no configuration passes the evidence bounds against the reference (see blocked)",)
+            elif name != "reference":
+                why += ("the calibrated policy's own choice is the reference",)
+        return PolicyReport(policy=name, served=MappingProxyType(served), coverage=coverage, global_rule=rule.profile.id,
+                            keeps_reference=coverage == 0, reasons=why, blocked=MappingProxyType(blocked),
+                            fold_choices=MappingProxyType(folds), fold_divergence=divergence,
+                            alternatives=MappingProxyType(alternatives),
+                            scores=MappingProxyType({n: s for n, s in cal.scores.items()}))
 
     async def serve(
         self, call, *, session, ledger, attempt_id, budget=None, accepted=None, **constraints
