@@ -4,4 +4,5 @@ recursive-include .github/scripts *.py *.sh
 recursive-include docs *.md *.svg
 recursive-include examples *.py
 recursive-include tests *.py
+exclude tests/test_datagen.py
 global-exclude *.py[cod] .DS_Store

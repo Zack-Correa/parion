@@ -1,7 +1,12 @@
+import gzip
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from parion import (
     Deployment,
+    Embedding,
     GeneralistEngine,
     InferenceConfig,
     ModelProfile,
@@ -10,6 +15,7 @@ from parion import (
     Session,
     pack_info,
     packaged_evidence,
+    read_pack,
 )
 
 
@@ -57,6 +63,65 @@ class PackTests(unittest.TestCase):
             packaged_evidence((no_cache, ANTHROPIC[1]), "opus/max")
 
 
+def external_pack(projects=6, per_project=8, vectors=False):
+    """A small measured pack in the export layout: 'big' always passes, 'small' fails on project p0."""
+    cases = []
+    for p in range(projects):
+        for i in range(per_project):
+            outcome = lambda ok, out: {"accepted": ok, "calls": 1, "seconds": out / 100, "input_tokens": 500,
+                                       "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": out}
+            case = {"id": f"t{p}-{i}", "project": f"p{p}", "text": f"task {p} {i}",
+                    "outcomes": {"big": outcome(True, 2000), "small": outcome(p != 0 or i % 2 == 0, 300)}}
+            if vectors:
+                case["vector"] = [1.0 if p == 0 else 0.1, 0.5 + i / 100]
+            cases.append(case)
+    return {"schema": 1, "id": "test-pack", "space": "test@space" if vectors else None,
+            "configurations": {"big": {"provider": "chat", "deployment": "big-model"},
+                               "small": {"provider": "chat", "deployment": "small-model"}},
+            "cases": cases}
+
+
+def chat(profile_id, model, output_price):
+    profile = ModelProfile(profile_id, model, capabilities={"tools"}, max_input_tokens=200_000,
+                           max_output_tokens=64_000, input_price=1_000_000, output_price=output_price,
+                           cache_read_price=100_000, execution=InferenceConfig("chat", model))
+    return Deployment(profile, Adapter())
+
+
+CHAT = (chat("big", "big-model", 20_000_000), chat("small", "small-model", 2_000_000))
+
+
+class ExternalPackTests(unittest.TestCase):
+    def test_a_pack_file_without_vectors_calibrates_global_policies(self):
+        folder = Path(tempfile.mkdtemp())
+        (folder / "pack.json.gz").write_bytes(gzip.compress(json.dumps(external_pack()).encode()))
+        info = pack_info(folder / "pack.json.gz")
+        self.assertEqual((info["tasks"], info["projects"], info["space"]), (48, 6, None))
+        engine = GeneralistEngine.pretrained(CHAT, reference="big", max_output_tokens=4_000,
+                                             pack=folder / "pack.json.gz")
+        self.assertIn(engine.calibration.policy, ("reference", "global"))
+
+    def test_supplied_vectors_replace_the_packs_features(self):
+        pack = external_pack()
+        vectors = {c["id"]: Embedding("mine@v1", (1.0, float(c["project"] == "p0"))) for c in pack["cases"]}
+        evidence = packaged_evidence(CHAT, "big", pack=pack, vectors=vectors)
+        self.assertEqual(evidence.space, "mine@v1")
+        with self.assertRaisesRegex(ValueError, "no vector"):
+            packaged_evidence(CHAT, "big", pack=pack, vectors=dict(list(vectors.items())[:3]))
+
+    def test_malformed_packs_are_refused(self):
+        bad = external_pack(vectors=True)
+        del bad["cases"][0]["vector"]
+        with self.assertRaisesRegex(ValueError, "has no vector"):
+            read_pack(bad)
+        bad = external_pack()
+        del bad["cases"][0]["outcomes"]["big"]["output_tokens"]
+        with self.assertRaisesRegex(ValueError, "output_tokens"):
+            read_pack(bad)
+        with self.assertRaisesRegex(ValueError, "schema"):
+            read_pack({"schema": 2})
+
+
 class PretrainedEngineTests(unittest.TestCase):
     def test_clean_install_calibrates_offline_and_decides_without_features(self):
         engine = GeneralistEngine.pretrained(ANTHROPIC, reference="opus/max", max_output_tokens=64_000,
@@ -75,7 +140,7 @@ class PretrainedEngineTests(unittest.TestCase):
         self.assertEqual(engine.decide("Fix it.", Session("s"), budget=10**12).profile.id, "opus/max")
 
     def test_per_task_policies_compete_only_with_the_packaged_decision_space(self):
-        with self.assertRaisesRegex(ValueError, "packaged vectors"):
+        with self.assertRaisesRegex(ValueError, "evidence vectors are in"):
             GeneralistEngine.pretrained(ANTHROPIC, reference="opus/max", max_output_tokens=64_000,
                                         decision_space="other@model")
         engine = GeneralistEngine.pretrained(ANTHROPIC, reference="opus/max", max_output_tokens=64_000,

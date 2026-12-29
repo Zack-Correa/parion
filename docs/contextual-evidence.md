@@ -156,11 +156,18 @@ await engine.serve(next_prompt, session=session, ledger=ledger, attempt_id="t2",
 
 ## Packaged evidence
 
-The library ships one evidence pack, `agentic-coding-v1`: 196 agent tasks in 14 projects measured on six
+The default pack is `agentic-coding-v1`: 196 agent tasks in 14 projects measured on six
 configurations, with Jev (`jev-1.14.0`) feature vectors, token counts and no task text or prices.
 `packaged_evidence(deployments, reference)` matches your deployments by exact identity, renames the
 configurations to your profile IDs and reprices them with your tariffs; `GeneralistEngine.pretrained` does that
 and calibrates. `pack_info()` lists what is covered.
+
+Other packs load the same way. `read_pack(path)` checks a pack file (`.json` or `.json.gz`, same layout) and
+`pack=` passes it to `packaged_evidence`, `pack_info` or `GeneralistEngine.pretrained`. A pack without feature
+vectors supports the reference and one global rule only. To let per-task policies compete, encode the pack's
+task texts with your decision model and pass `vectors={case_id: Embedding(...)}` with that model's space as
+`decision_space`. Parion 0.3.1 ships more packs and a router that applies each one only to the calls it
+describes: see [evidence packs](evidence-packs.md).
 
 ## Measured behavior
 

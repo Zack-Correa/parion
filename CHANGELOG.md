@@ -1,5 +1,76 @@
 # Changelog
 
+## 0.3.1
+
+The stable release of the 0.3.1 candidates. The decision logic, packs and defaults are those of 0.3.1rc2.
+
+- Added independently calibrated evidence packs and a router that can select a pack from the request structure.
+- Added preflight reports to inspect calibrated choices before serving requests.
+- Changed candidate selection to use simultaneous bounds and pessimistic ranking by default. When a guard vetoes
+  the leading rule, the router considers eligible alternatives.
+- Added explicit configuration equivalence checks for evidence portability. The caller must establish
+  equivalence for the target deployment.
+- Frozen validation on 360 tasks from 90 new templates: the default router accepted 341 tasks versus 338 for the
+  reference at 37% lower estimated cost; the experimental pooled router accepted 344 at 93% lower estimated
+  cost. Both met the 5-point non-inferiority margin overall. Agentic-coding decisions are unchanged from 0.3.0.
+  See [results](docs/results.md#031-frozen-validation-on-new-templates).
+
+## 0.3.1rc2
+
+0.3.1rc1 kept the reference everywhere on its held-back validation. This release finds out why and fixes the
+decision mechanism, without loosening any quality contract.
+
+- **Simultaneous selection (new default).** Choosing the cheapest of many configurations that each pass their
+  own bound rewards the one whose estimate was lucky. Every configuration's bound now holds for all candidates
+  at once (Sidak), and candidates are ranked with their acceptance at its lower bound.
+  `Preferences(selection="per_candidate", ranking="expected")` restores the 0.3.0 and 0.3.1rc1 behaviour. On the
+  `agentic-coding-v1` pack every decision is unchanged.
+- **Alternatives after a veto.** When a pack vetoes the rule the deciding pack chose, the router now serves the
+  best rule that every pack describing the call admits (`vetoed_rule_replaced`); it keeps the reference only when
+  none remains.
+- **Preflight.** `GeneralistEngine.preflight()` (`PolicyReport`) and `PackRouter.preflight()` (`RouterReport`)
+  report, before any traffic, what the installed policy serves for each kind of call, its coverage, why every
+  other configuration is blocked, how the calibration folds chose and whether the policy keeps the reference by
+  construction. `ContextualCalibration.fold_choices` records the folds' choices.
+- **Portable evidence.** `parion.portability`: `check_equivalence` compares a measured configuration with a
+  native deployment on probe tasks (model and generation parameters must be identical; effort semantics are
+  checked on output tokens and verdicts; latency is rescaled). A passing check becomes an `Equivalence`, accepted
+  by `match_pack`, `compatible_packs`, `packaged_evidence`, `GeneralistEngine.pretrained` and
+  `PackRouter.pretrained` (`equivalences=`). Exact identity matching is unchanged. [Portable evidence](docs/portable-evidence.md)
+- **Effort only.** Registering one model's efforts makes the packs choose its reasoning effort without changing
+  model; `examples/effort_only.py`.
+
+Tested and not shipped: per-request neighbourhoods, learned segments, a selective layer over the global rule and
+an internal classifier's features did not add validated value across models; per-request effort selection helped
+on two model families only. See [results](docs/results.md#031rc2-the-decision-mechanism).
+
+## 0.3.1rc1
+
+Parion now ships evidence for more than agentic coding, and applies each kind of evidence only where it belongs.
+
+- **Three new packs.** `single-turn-verifiable-v1` (stable: 670 tasks, 53 templates, 29 configurations),
+  `agentic-workflows-v1` (experimental: 55 tool-using workflows, 5 templates) and `open-ended-judged-v1`
+  (experimental: 77 judged tasks, 7 templates). No task text, no prices, each file pinned by SHA-256.
+  `agentic-coding-v1` is unchanged. [Evidence packs](docs/evidence-packs.md)
+- **`PackRouter`.** One engine per pack, each calibrated on its own pack. A call is decided only by the packs
+  that describe it, either the one the host names or the ones its shape selects (tools required, conversation
+  continued). No prompt is classified. Packs that disagree keep the reference. Experimental packs act as
+  guards: they can veto a rule but never enable one. `experimental=True` lets them decide too, and `pool=True`
+  calibrates one rule on every deciding pack together, still with per-pack vetoes.
+- **Discovery.** `available_packs`, `compatible_packs`, `match_pack` (`PackMatch`), and packaged pack IDs
+  accepted by `read_pack`, `pack_info`, `packaged_evidence` and `GeneralistEngine.pretrained`.
+- **Paired populations.** A pack whose configurations were measured on part of its tasks loads the largest
+  paired population, never looking at outcomes; `keep=` keeps a sparse configuration anyway.
+- **Any evidence pack** (from the unreleased work since 0.3.0): `read_pack` checks a file or dict; a pack
+  without feature vectors calibrates the reference and one global rule; `vectors=` supplies features.
+- **Faster, same decisions.** A global rule or a kept reference is assessed once per held-out cluster
+  during calibration and once when serving: on the coding pack, calibration drops from 0.47 s to 0.27 s and a
+  decision from 1.9 ms to 0.7 ms. Every decision is unchanged.
+- **`Choice.packs`** names the packs behind a routed choice.
+
+Results: [evidence packs (0.3.1)](docs/results.md#evidence-packs-031). The router's guard and pooling were
+designed on the same benchmark they are reported on; a frozen validation on held-back templates is pending.
+
 ## 0.3.0
 
 Parion now does one thing: choose the model and reasoning effort for each task of an agent workflow from

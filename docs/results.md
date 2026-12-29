@@ -130,3 +130,161 @@ four comparisons does not; no multiplicity strategy was preregistered.
 
 Measure on your own workload before relying on these numbers. The evidence format in
 [contextual evidence](contextual-evidence.md) is the same one your measurements would use.
+
+## Evidence packs (0.3.1)
+
+0.3.1 adds three packs measured with a second, independent method: synthetic task templates run on 29
+configurations of models from six providers through one OpenAI-compatible endpoint, graded by code, by the final
+state of simulated services, or by a three-judge panel. See [evidence packs](evidence-packs.md) for what each
+pack covers.
+
+**Design.** 486 tasks (304 single-turn verifiable, 51 tool-using workflows, 72 open-ended, 59 multi-turn
+conversations from MultiChallenge, Scale AI, CC BY 4.0, which no shipped pack describes), on the 25
+configurations measured on every one of them. The reference is Claude Opus 5.5 at its default effort. Folds hold
+out one task template (68 folds) or one whole family (12 folds); every learned policy sees only the other folds.
+Intervals are 95% template-cluster bootstrap intervals of the acceptance difference. Templates repeated across
+measurement rounds are held out together, and identical tasks were merged. Templates reserved for a final
+validation were never opened.
+
+**Router variants against the reference, by quality contract** (`max_net_loss`; balanced mode):
+
+| Contract | Hold out | Router, defaults | Pack named per application | `experimental=True, pool=True` |
+| --- | --- | --- | --- | --- |
+| 1 pp | template | reference kept | reference kept | −0.2 pp, 1 regression, −1% cost |
+| 3 pp | template | reference kept | +0.0 pp, 6 reg., −41% cost, −6% time | +0.6 pp, 4 reg., −80% cost, −22% time |
+| 6 pp (default) | template | −1.2 pp, 6 reg., −2% cost | +0.0 pp, 6 reg., −46% cost, −16% time | **+0.8 pp, 2 reg., −55% cost, −11% time** |
+| 3 pp | family | reference kept | +0.6 pp, 2 reg., −17% cost | +0.4 pp, 4 reg., −39% cost |
+| 6 pp (default) | family | −1.4 pp, 7 reg., −17% cost, −11% time | +0.0 pp, 6 reg., −41% cost, −12% time | +0.4 pp, 4 reg., −39% cost |
+
+Every acceptance interval of the router variants includes zero; the widest lower bound is −4.1 pp (defaults,
+family hold-out, 6 pp). The savings and speed modes give the same picture: with `pool=True`, from −8% to −72% cost.
+
+**Fixed policies.** The fastest configuration within the contract on the training folds lost 4.1 pp (−7.7 to
+−0.4) at 6 pp, with 33 regressions. Opus 5.5 at max effort lost 11.9 pp at fifteen times the time (p95 1,250 s
+against 50 s), because many long answers ran out of time or tokens. The hindsight best per task would accept
+every task at −91% cost: an optimistic bound, not a policy.
+
+**Single domain.** On the single-turn verifiable tasks alone, naming the pack gave +0.0 pp (−2.9 to +3.7) at
+−94% cost and −36% time (6 pp contract).
+
+**Compatibility with 0.3.0.** 0.3.0 cannot calibrate this catalog: its pack measures other identities, so it keeps
+the reference. On its own pack, 0.3.1 decides exactly as 0.3.0 did: same policy, same scores and every held-out
+decision identical across eight catalog × preference settings.
+
+**Limits of this benchmark.**
+
+- The router's guard and pooling were designed after a first look at these folds, so these numbers are not an
+  unbiased estimate. The frozen validation on new templates is
+  [below](#031-frozen-validation-on-new-templates).
+- Templates are synthetic. Many are easy for strong configurations, open-ended work is saturated at the top,
+  and the workflow pack has only 5 templates.
+- Multi-turn conversations have no shipped pack (4 axes are too few clusters to calibrate), so the router keeps
+  the reference on them.
+- Costs use illustrative list-price tiers. Seconds include one endpoint's overhead.
+- Open-ended acceptance comes from model judges. A sample of 60 of their verdicts was re-checked by a separate
+  panel of three models, which agreed on 51 (85%) and was stricter on most disagreements; the judging has not
+  been audited by people.
+
+## 0.3.1rc2: the decision mechanism
+
+Same population, catalog, tariffs and folds as the 0.3.1 section above, plus folds that hold out one whole pack
+or one measurement round. Everything here is offline and was obtained on the population the changes were
+studied on; it is not a substitute for the [frozen validation on new templates](#031-frozen-validation-on-new-templates).
+
+**Why 0.3.1rc1 kept the reference.** Calibrated on all its evidence, the pooled rule's evidence pointed to one
+configuration with a net-loss bound of 1.4 pp, but the held-out check of the selection procedure failed at
+6.5 pp against a 6 pp contract: in 2 of 64 folds, leaving out the template where a cheaper configuration fails
+made that configuration look safe, it was chosen, and it failed on the held-out template. Under a cluster
+bootstrap of the calibration data the rc1 rule served the reference in 19% of resamples and four different
+configurations in the rest. With simultaneous bounds the served configuration is the same in 76% of resamples
+and the reference in 0.3%.
+
+**Router, balanced, 6 pp contract** (acceptance vs reference, 95% interval, individual regressions, cost):
+
+| Hold out | Defaults rc1 | Defaults rc2 | `experimental=True, pool=True` rc1 | `experimental=True, pool=True` rc2 |
+| --- | --- | --- | --- | --- |
+| template | −1.2 (−3.8 to 0.0), 6, −2% | −0.8 (−4.1 to +2.0), 10, −56% | +0.8 (−0.4 to +2.8), 2, −55% | +0.6 (−1.0 to +2.6), 4, −80% |
+| family | −1.4 (−4.1 to 0.0), 7, −17% | −1.0 (−4.3 to +1.9), 11, −54% | +0.4 (−1.1 to +2.4), 4, −39% | +0.4 (−1.1 to +2.4), 4, −39% |
+| pack | −1.4 (−4.1 to 0.0), 7, −17% | −1.4 (−4.1 to 0.0), 7, −17% | +0.4 (−1.1 to +2.4), 4, −39% | +0.4 (−1.1 to +2.4), 4, −39% |
+| measurement round | −1.0 (−2.9 to 0.0), 5, −10% | −0.8 (−2.8 to +0.6), 6, −21% | −0.6 (−3.0 to +1.9), 9, −61% | −0.2 (−2.1 to +2.0), 8, −80% |
+
+With a stricter 2 pp contract (and 8 pp individual), rc2 with `pool=True` stays between +0.4 and +0.6 pp with 2 to
+4 regressions and −25% to −39% cost; its defaults keep the reference on nearly every call.
+
+**What did not add value.** Each of these was compared with the simultaneous global rule under the same folds,
+with every threshold chosen inside the training folds:
+
+- per-request nearest neighbours, on local lexical or structural features or on a decision model's features,
+  chose locally cheaper configurations and had more regressions in every fold;
+- learned segments with their own rules matched the global rule once the number of segments was chosen inside
+  the training folds, and were unstable across seeds when it was fixed;
+- a selective layer that deviates from the global rule only where local evidence is strong never chose to
+  deviate when validated inside the training folds, and lost quality when forced to;
+- selective routing at fixed coverage was safe only up to about 25% of requests and was dominated by the
+  global rule at every coverage.
+
+**Reasoning effort, one model at a time** (reference: the highest non-max effort, balanced; template folds):
+
+| Model | Global rule | Hindsight bound |
+| --- | --- | --- |
+| Claude Opus 5.5: default → low | −1.2 pp (−3.1 to +0.9), −20% cost, −28% time | +2.3 pp, −9% |
+| GPT-6.1 Sol: extra-high → low | −1.4 pp (−2.6 to −0.4), −53% cost, −66% time | +0.6 pp, −51% |
+| Gemini 3.1 Pro: medium → low | −0.4 pp (−1.9 to +1.0), −24% cost | +2.2 pp, −23% |
+| Gemini 3.8 Flash: medium → low | −0.4 pp (−2.7 to +1.8), −37% cost | +2.4 pp, −32% |
+| Coding pack, Opus 5.5: max → medium | −0.5 pp (−4.1 to +2.0), −95% cost | +1.0 pp, −87% |
+| Coding pack, GPT-6.2 Sol: extra-high → medium | −1.5 pp (−4.1 to +1.0), −45% cost | +0.5 pp, −35% |
+
+Claude Sonnet 5.5 and GPT-6.1 Terra lose 2.6 to 4.5 pp at their low effort; GPT-6 Luna keeps medium. Max effort
+never paid off: Opus 5.5 at max lost 13.8 pp. Choosing the effort per request from local features helped on two
+models (Sonnet, from −4.5 pp to 0.0 pp at −14% cost; Luna, raising effort only where it pays: +3.2 pp at +6%
+cost against +7.4 pp at +108% for always raising), but its gains depended on the feature representation, so it
+is not part of this release. Raising effort above the reference requires `premium_microusd` above zero.
+
+**Cost of the changes.** Import 54 ms, calibration of the coding pack 0.27 s and a decision 0.7 ms (as in
+0.3.1rc1); a router decision 2.9 ms (2.3 ms in rc1) because a veto now looks for an alternative; `preflight()`
+0.17 s on the pooled router.
+
+## 0.3.1: frozen validation on new templates
+
+We froze the policies before collecting responses for 360 tasks from 90 new task templates. The evaluation covered
+240 verifiable single-turn tasks, 60 tool workflows and 60 open-ended tasks assessed by model judges (never from
+the candidate's own model family). Each task ran on seven configurations. We scored the frozen choices against
+recorded outcomes. None of these templates had been used to design or calibrate Parion. The sections above are offline replays on the development population; this one is the new validation.
+
+| Policy | Accepted | Acceptance difference vs. reference (95% CI) | Gains / regressions | Estimated cost change | Response time change | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Claude Opus 5.5, default effort | 338/360 | Reference | — | — | — | 75.0 s |
+| Default router | 341/360 | +0.8 pp (−2.8 to +4.7) | 12 / 9 | −37% | −12% | 73.7 s |
+| Experimental pooled router | 344/360 | +1.7 pp (−2.5 to +5.8) | 17 / 11 | −93% | −23% | 53.0 s |
+| Fixed comparator selected on training data | 293/360 | −12.5 pp (−17.8 to −7.8) | 5 / 50 | −54% | −43% | 42.6 s |
+
+Intervals are 95% bootstrap intervals clustered by task template. Gains are tasks the reference missed and the
+policy accepted; regressions are the reverse. Response time is the recorded end-to-end time of each task (the
+whole workflow for tool tasks) and excludes the router's own decision time, about 3 ms per decision.
+
+Both router policies met the five-percentage-point non-inferiority margin overall. The confidence intervals
+include zero, so the study does not establish higher acceptance. The default router used a lower-cost
+configuration for single-turn tasks and retained the reference for tool workflows. The experimental pooled
+router chose one configuration for all 360 tasks. It recovered 17 reference failures and introduced 11
+regressions. This result supports the calibrated global choice in this catalog. The study did not establish an
+additional benefit from semantic routing per request.
+
+**By kind of task** (experimental pooled router, net tasks against the reference): verifiable −2 tasks of 240
+(−0.8 pp, −5.4 to +3.8), tool workflows +3 of 60 (+5.0 pp, −6.7 to +16.7), open-ended +5 of 60 (+8.3 pp, 0.0
+to +21.7). The point estimates stay within the margin in every kind, but the lower bounds for verifiable tasks
+and workflows fall below −5 pp, so non-inferiority is established overall, not within each kind.
+
+**The fixed comparator.** The fastest configuration within six points of the reference on the shipped packs was
+fixed before the evaluation. On the new templates it lost 12.5 pp. Selection with simultaneous bounds is what
+avoided that configuration; the formal test that the pooled router has lower utility than this comparator passed,
+partly because the comparator degraded.
+
+**Agentic coding, separately.** 80 new coding tasks in 20 new projects ran on the six configurations of the
+coding pack (one workflow of 480 was interrupted by the endpoint and excluded, as preregistered). Opus 5.5 at
+medium effort against max: 97.5% vs 96.2% accepted (+1.3 pp, −2.6 to +5.2). GPT-6.2 Sol at medium effort against
+extra-high: 100.0% vs 98.8% (+1.2 pp, 0.0 to +3.8). Both met the 5-point margin. GPT-5.6 Luna at low effort was
+not shown non-inferior (−5.0 pp, −10.0 to 0.0). Parion's coding decisions are identical to 0.3.0's.
+
+**Limits.** Costs use illustrative tariffs. The tasks were synthetic and measurements came from one endpoint.
+The workflow estimate has a wide interval, and the open-ended results rely on model judges. Results may change
+with provider, prices or task mix.

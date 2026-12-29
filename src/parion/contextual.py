@@ -21,6 +21,7 @@ import math
 from collections import defaultdict
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
+from statistics import NormalDist
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Awaitable, Callable, Mapping
@@ -676,7 +677,7 @@ class ContextualEvidence:
                 a[i] += (1 - w) / len(everyone)
         return a
 
-    def _bound(self, a, value):
+    def _bound(self, a, value, z=None):
         """Weighted mean of ``value`` and its upper bound (cluster-robust, effective clusters)."""
         theta = math.fsum(a[i] * value(i) for i in a)
         per, mass = defaultdict(float), defaultdict(float)
@@ -688,10 +689,19 @@ class ContextualEvidence:
         effective = 1 / math.fsum(m * m for m in mass.values())
         var = math.fsum(s * s for s in per.values()) * g / (g - 1) if g > 1 else math.inf
         var = max(var, (0.5 * max(a.values())) ** 2)  # never certain: at least half a discordant case
-        t = _multiplier(self.z, effective) if self.small_sample else self.z
+        z = self.z if z is None else max(self.z, z)
+        t = _multiplier(z, effective) if self.small_sample else z
         return theta, theta + t * math.sqrt(var), effective
 
-    def _estimates(self, fold, values, neighborhood):
+    def simultaneous_z(self, candidates=None):
+        """The two-sided 95% multiplier that holds for every candidate at once (Sidak): with ``m`` alternatives to
+        the reference, each bound uses ``1 - 0.025 / m`` (approximately) instead of 0.975. Choosing the cheapest of
+        many configurations that pass a per-configuration bound favours the ones whose estimate happened to be
+        lucky; a simultaneous bound removes that selection effect."""
+        m = len([k for k in (self.configs if candidates is None else candidates) if k != self.reference])
+        return NormalDist().inv_cdf(0.975 ** (1 / max(1, m)))
+
+    def _estimates(self, fold, values, neighborhood, z=None):
         local_ids = fold.nearest(values, neighborhood.neighbors) if neighborhood.local else list(fold.pool)
         everyone = list(fold.pool)
 
@@ -720,9 +730,9 @@ class ContextualEvidence:
                 quality, net, gross = ref_rate, None, None
             else:
                 o_ref = {i: self._by_id[i].outcomes[ref] for i in a}
-                mean_d, _, effective = self._bound(a, lambda i: int(obs[i].accepted) - int(o_ref[i].accepted))
-                _, net, _ = self._bound(a, lambda i: int(o_ref[i].accepted) - int(obs[i].accepted))
-                _, gross, _ = self._bound(a, lambda i: int(o_ref[i].accepted and not obs[i].accepted))
+                mean_d, _, effective = self._bound(a, lambda i: int(obs[i].accepted) - int(o_ref[i].accepted), z)
+                _, net, _ = self._bound(a, lambda i: int(o_ref[i].accepted) - int(obs[i].accepted), z)
+                _, gross, _ = self._bound(a, lambda i: int(o_ref[i].accepted and not obs[i].accepted), z)
                 quality, gross = min(1.0, max(0.0, ref_rate + mean_d)), min(1.0, gross)
             # The reference is always assessed, so a thin neighborhood keeps it rather than failing.
             if config != ref and effective + 1e-9 < self.min_clusters:
@@ -739,11 +749,11 @@ class ContextualEvidence:
         return out
 
     # -- query
-    def assess(self, query, neighborhood=Neighborhood()):
+    def assess(self, query, neighborhood=Neighborhood(), *, z=None):
         """Per-configuration estimates for one task. Configurations without enough clustered, covering
         paired evidence are omitted; the reference is always present. ``query`` may be ``None`` for the
-        global neighborhood."""
-        return self._estimates(self._all, self._query(query, neighborhood), neighborhood)
+        global neighborhood. ``z`` raises the bounds' normal multiplier (e.g. ``simultaneous_z()``)."""
+        return self._estimates(self._all, self._query(query, neighborhood), neighborhood, z)
 
 
 def _masses(a, by_id):
